@@ -56,23 +56,35 @@ func runString(t testing.TB, cfg Config, in string) (string, *Pipeline) {
 	return o.buf.String(), p
 }
 
-func TestDetectsAndPreservesText(t *testing.T) {
-	for name, rule := range map[string]string{"unicorn": "unicorn", "git-diff": "git-diff", "nginx-access": "nginx-access", "jsonl": "jsonl", "man": "man", "generic": "generic"} {
-		data, err := os.ReadFile("../../testdata/" + name + "/in.log")
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, p := runString(t, testConfig(t, render.TrueColor, "strip", ""), string(data))
-		if p.Rule() != rule {
-			t.Errorf("%s: rule %q", name, p.Rule())
-		}
-		if visible(got) != string(data) {
-			t.Errorf("%s: text changed", name)
-		}
-		if got == string(data) {
-			t.Errorf("%s: no color", name)
-		}
+// checkColored runs the log in file through a pipeline, and checks that it
+// picks rule, keeps the text, and adds color.
+func checkColored(t *testing.T, file, rule string) {
+	t.Helper()
+	data, err := os.ReadFile("../../testdata/" + file)
+	if err != nil {
+		t.Fatal(err)
 	}
+	got, p := runString(t, testConfig(t, render.TrueColor, "strip", ""), string(data))
+	if p.Rule() != rule {
+		t.Errorf("%s: rule %q", file, p.Rule())
+	}
+	if visible(got) != string(data) {
+		t.Errorf("%s: text changed", file)
+	}
+	if got == string(data) {
+		t.Errorf("%s: no color", file)
+	}
+}
+
+func TestDetectsAndPreservesText(t *testing.T) {
+	for name, rule := range map[string]string{"unicorn": "unicorn", "git-diff": "git-diff", "nginx-access": "nginx-access", "jsonl": "jsonl", "man": "man", "cargo-test": "cargo-test", "generic": "generic"} {
+		checkColored(t, name+"/in.log", rule)
+	}
+}
+
+// A cargo nextest run is colored by the same rule as cargo test.
+func TestCargoNextestIsColored(t *testing.T) {
+	checkColored(t, "cargo-test/nextest.log", "cargo-test")
 }
 
 // overstrike writes text the way man does when its output is piped: bold

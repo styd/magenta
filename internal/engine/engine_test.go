@@ -367,3 +367,60 @@ func BenchmarkHighlight(b *testing.B) {
 		})
 	}
 }
+
+// tagged colors a line with start codes that name the scope, so that a test can
+// say which scope each part of the line got.
+func tagged(t *testing.T, rule, line string) string {
+	t.Helper()
+	_, c := builtinRule(t, rule)
+	starts := make([]string, len(c.Scopes))
+	for i, s := range c.Scopes {
+		starts[i] = "<" + s + ">"
+	}
+	out := New(c, starts, "strip").Highlight(nil, []byte(line))
+	return strings.ReplaceAll(string(out), render.Reset, "</>")
+}
+
+// The lines of cargo test, of cargo nextest, and of the rustc messages around
+// them, and what each part of them is colored as.
+func TestCargoTestScopes(t *testing.T) {
+	tests := []struct {
+		line string
+		want []string
+	}{
+		{"test tests::adds ... ok", []string{"<name>tests::adds</>", "<level.info>ok</>"}},
+		{"test tests::subtracts ... FAILED", []string{"<name>tests::subtracts</>", "<level.error>FAILED</>"}},
+		{"test tests::slow_one ... ignored, takes too long", []string{"<name>tests::slow_one</>", "<level.warn>ignored</>"}},
+		{"test src/lib.rs - add (line 3) ... ok", []string{"<name>src/lib.rs - add (line 3)</>", "<level.info>ok</>"}},
+		{"running 4 tests", []string{"<key>running</>", "<number>4</>"}},
+		{"test result: FAILED. 2 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s", []string{"<level.error>FAILED</>", "<duration>0.00s</>"}},
+		{"test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s", []string{"<level.info>ok</>"}},
+		{"thread 'tests::subtracts' (20357577) panicked at src/lib.rs:35:9:", []string{"<level.fatal>panicked</>", "<name>tests::subtracts</>", "<path>src/lib.rs</>", "<number>35</>"}},
+		{"---- tests::subtracts stdout ----", []string{"<name>tests::subtracts</>"}},
+		{"   Compiling demo v0.1.0 (/home/dev/demo)", []string{"<key>Compiling</>", "<name>demo</>"}},
+		{"warning: unused variable: `unused`", []string{"<level.warn>warning:</>"}},
+		{" --> src/lib.rs:7:9", []string{"<path>src/lib.rs</>", "<number>7</>"}},
+		{"error[E0308]: mismatched types", []string{"<level.error>error</>"}},
+		{"error: test failed, to rerun pass `--lib`", []string{"<level.error>error:</>"}},
+		// cargo nextest
+		{"        PASS [   0.004s] demo tests::adds", []string{"<level.info>PASS</>", "<duration>0.004s</>", "<name>tests::adds</>"}},
+		{"        FAIL [   0.005s] demo tests::subtracts", []string{"<level.error>FAIL</>", "<name>tests::subtracts</>"}},
+		{"        SKIP [         ] demo tests::slow_one", []string{"<level.warn>SKIP</>"}},
+		{"     Summary [   0.012s] 3 tests run: 2 passed, 1 failed, 1 skipped", []string{"<key>Summary</>", "<duration>0.012s</>"}},
+		{"  stdout ───", []string{"<key>stdout</>"}},
+		{"  Cancelling due to test failure", []string{"<level.warn>Cancelling due to test failure</>"}},
+		{"  Cancelling due to test failure: 3 tests still running", []string{"<level.warn>Cancelling due to test failure</>"}},
+		// what nextest shows of a failing test is indented
+		{"    test tests::subtracts ... FAILED", []string{"<name>tests::subtracts</>", "<level.error>FAILED</>"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			got := tagged(t, "cargo-test", tt.line)
+			for _, want := range tt.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("%q lacks %s", got, want)
+				}
+			}
+		})
+	}
+}

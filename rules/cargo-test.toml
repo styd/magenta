@@ -1,0 +1,166 @@
+# cargo test and cargo nextest output, with the cargo and rustc messages around it.
+name = "cargo-test"
+detect = [
+  '^\s+(?:Compiling|Checking|Fresh|Finished|Running|Doc-tests|Blocking)\s',
+  '^\s+--> \S+:\d+:\d+$',
+  '^warning: `[^`]+` \((?:lib|bin|test|example|build script)[^)]*\) generated \d+ warnings?',
+  '^\s*running \d+ tests?$',
+  '^\s*test \S.* \.\.\. (?:ok|FAILED|ignored)',
+  '^\s*test result: (?:ok|FAILED)\. \d+ passed;',
+  '^\s+(?:PASS|FAIL|SKIP|SLOW|FLAKY|LEAK|TIMEOUT) \[',
+  '^\s+(?:Starting \d+ tests? across|Summary \[)',
+]
+filenames = ["cargo-test*.log", "cargo-test*.txt", "nextest*.log", "nextest*.txt"]
+sample = [
+  '   Compiling demo v0.1.0 (/home/dev/demo)',
+  '    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.66s',
+  '     Running unittests src/lib.rs (target/debug/deps/demo-3c1a2b4d5e6f7a8b)',
+  'running 4 tests',
+  'test tests::adds ... ok',
+  'test tests::subtracts ... FAILED',
+  'test tests::slow_one ... ignored, takes too long',
+  'test result: FAILED. 2 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s',
+  "thread 'tests::subtracts' (20357577) panicked at src/lib.rs:35:9:",
+  '---- tests::subtracts stdout ----',
+  'assertion `left == right` failed',
+  '  left: 3',
+  'note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace',
+  'error[E0308]: mismatched types',
+  ' --> src/lib.rs:7:9',
+  '        PASS [   0.004s] demo tests::adds',
+  '        FAIL [   0.005s] demo tests::subtracts',
+  '        SKIP [         ] demo tests::slow_one',
+  '    Starting 3 tests across 1 binary (1 test skipped)',
+  '     Summary [   0.012s] 3 tests run: 2 passed, 1 failed, 1 skipped',
+  '  stdout ───',
+]
+
+# Cargo's own lines: Compiling demo v0.1.0 (/path).
+[[context.default.rule]]
+regex = '^\s+(Compiling|Checking|Fresh|Documenting)\s+(\S+)\s+(v\d\S*)'
+captures = ["key", "name", "number"]
+
+[[context.default.rule]]
+regex = '^\s+(Finished|Running|Doc-tests|Blocking|Downloading|Downloaded|Updating|Locking|Adding|Installing|Packaging)\b'
+captures = ["key"]
+
+[[context.default.rule]]
+regex = '^\s+Running (?:unittests )?(\S+) \(([^)]*)\)'
+captures = ["path", "path"]
+
+# How long it took: "in 0.66s" and "finished in 0.00s".
+[[context.default.rule]]
+regex = '\bin ([\d.]+s)\s*$'
+captures = ["duration"]
+
+# The test harness.
+[[context.default.rule]]
+regex = '^\s*(running) (\d+) tests?$'
+captures = ["key", "number"]
+
+[[context.default.rule]]
+regex = '^\s*test (.+?) \.\.\. (ok)$'
+captures = ["name", "level.info"]
+
+[[context.default.rule]]
+regex = '^\s*test (.+?) \.\.\. (FAILED)$'
+captures = ["name", "level.error"]
+
+[[context.default.rule]]
+regex = '^\s*test (.+?) \.\.\. (ignored)(?:, (.*))?$'
+captures = ["name", "level.warn", "level.debug"]
+
+[[context.default.rule]]
+regex = '^\s*(test result:) (ok)\.'
+captures = ["key", "level.info"]
+
+[[context.default.rule]]
+regex = '^\s*(test result:) (FAILED)\.'
+captures = ["key", "level.error"]
+
+[[context.default.rule]]
+regex = '(\d+) (?:passed|failed|ignored|measured|filtered out|skipped)\b'
+captures = ["number"]
+
+# What a failing test printed.
+[[context.default.rule]]
+regex = '^\s*(failures:)$'
+captures = ["key"]
+
+[[context.default.rule]]
+regex = '^(---- )(.+)( (?:stdout|stderr) ----)$'
+captures = ["key", "name", "key"]
+
+[[context.default.rule]]
+regex = '^\s{4,}([\w:]+)$'
+captures = ["name"]
+
+[[context.default.rule]]
+regex = '^\s*(thread) \x27([^\x27]+)\x27(?: \(\d+\))? (panicked) at (?:([^\s:]+):(\d+):(\d+))?'
+captures = ["level.fatal", "name", "level.fatal", "path", "number", "number"]
+
+[[context.default.rule]]
+regex = '^\s*(assertion\b.*)$'
+captures = ["level.error"]
+
+[[context.default.rule]]
+regex = '^\s*(left|right):\s*(.*)$'
+captures = ["key", "constant"]
+
+[[context.default.rule]]
+regex = '^\s*(note: run with .*)$'
+captures = ["level.debug"]
+
+# rustc and cargo messages.
+[[context.default.rule]]
+regex = '^(error)(\[[A-Z]\d+\])?(:)'
+captures = ["level.error", "constant", "level.error"]
+
+[[context.default.rule]]
+regex = '^(warning)(\[[\w-]+\])?(:)'
+captures = ["level.warn", "constant", "level.warn"]
+
+[[context.default.rule]]
+regex = '^(\s*-->)\s+([\w./+-]+):(\d+):(\d+)'
+captures = ["key", "path", "number", "number"]
+
+[[context.default.rule]]
+regex = '\x60([^\x60]+)\x60'
+scope = "string"
+
+# cargo nextest: PASS [   0.004s] crate test::name
+[[context.default.rule]]
+regex = '^\s+(?:TRY \d+ )?(PASS) \[[\s>]*([\d.]+s)?\s*\] (\S+) (.+)$'
+captures = ["level.info", "duration", "path", "name"]
+
+[[context.default.rule]]
+regex = '^\s+(?:TRY \d+ )?(FAIL) \[[\s>]*([\d.]+s)?\s*\] (\S+) (.+)$'
+captures = ["level.error", "duration", "path", "name"]
+
+[[context.default.rule]]
+regex = '^\s+(?:TRY \d+ )?(SKIP|SLOW|FLAKY|LEAK|TIMEOUT) \[[\s>]*([\d.]+s)?\s*\] (\S+) (.+)$'
+captures = ["level.warn", "duration", "path", "name"]
+
+[[context.default.rule]]
+regex = '^\s+(Starting|Summary)\b'
+captures = ["key"]
+
+[[context.default.rule]]
+regex = '^\s+Summary \[\s*([\d.]+s)\]'
+captures = ["duration"]
+
+[[context.default.rule]]
+regex = '^\s*(Nextest run ID) (\S+) with (nextest profile:) (\S+)$'
+captures = ["key", "uuid", "key", "name"]
+
+[[context.default.rule]]
+regex = '^\s+(stdout|stderr) ─+'
+captures = ["key"]
+
+[[context.default.rule]]
+regex = '^\s+(Cancelling due to test failure)\b'
+captures = ["level.warn"]
+
+[[context.default.rule]]
+regex = '^[─-]{6,}$'
+scope = "level.debug"

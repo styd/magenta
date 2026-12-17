@@ -46,6 +46,23 @@ func TestEveryBuiltinIsDetectedFromItsOwnLog(t *testing.T) {
 	}
 }
 
+// A cargo log starts with what rustc says while it compiles, which the compiler
+// rule also knows. The test lines come later than the first ten, so the
+// compile lines alone have to be enough, for cargo test and for cargo nextest.
+func TestCargoLogsAreNotTakenForCompilerLogs(t *testing.T) {
+	dets := builtinDetectors(t)
+	for _, name := range []string{"in.log", "nextest.log"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "cargo-test", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ls := lines.Split(data)[:SampleLines]
+		if res := Choose(dets, ls, ""); res.Picked != "cargo-test" {
+			t.Errorf("%s: picked %q, scores %+v", name, res.Picked, res.Scores)
+		}
+	}
+}
+
 func mk(t *testing.T, name string, filenames []string, patterns ...string) *rules.Detector {
 	t.Helper()
 	d := &rules.Detector{Name: name, Filenames: filenames}

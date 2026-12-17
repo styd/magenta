@@ -1,0 +1,46 @@
+   [38;2;224;184;255mCompiling[0m [38;2;180;218;255mdemo[0m [38;2;242;212;155mv0.1.0[0m (/home/dev/demo)
+[38;2;247;224;138mwarning:[0m unused variable: [38;2;251;243;200m`unused`[0m
+[38;2;224;184;255m -->[0m [38;2;251;243;200msrc/lib.rs[0m:[38;2;242;212;155m7[0m:[38;2;242;212;155m9[0m
+  |
+7 |     let unused = 0;
+  |         ^^^^^^ help: if this is intentional, prefix it with an underscore: [38;2;251;243;200m`_unused`[0m
+  |
+  = note: [38;2;251;243;200m`#[warn(unused_variables)]`[0m (part of [38;2;251;243;200m`#[warn(unused)]`[0m) on by default
+
+[38;2;247;224;138mwarning:[0m [38;2;251;243;200m`demo`[0m (lib) generated 1 warning (run [38;2;251;243;200m`cargo fix --lib -p demo`[0m to apply 1 suggestion)
+[38;2;247;224;138mwarning:[0m [38;2;251;243;200m`demo`[0m (lib test) generated 1 warning (1 duplicate)
+    [38;2;224;184;255mFinished[0m [38;2;251;243;200m`test`[0m profile [unoptimized + debuginfo] target(s) in [38;2;242;212;155m0.09s[0m
+     [38;2;224;184;255mRunning[0m unittests [38;2;251;243;200msrc/lib.rs[0m ([38;2;251;243;200mtarget/debug/build/demo/f5c2b31a1143b418/out/demo-f5c2b31a1143b418[0m)
+
+[38;2;224;184;255mrunning[0m [38;2;242;212;155m4[0m tests
+test [38;2;180;218;255mtests::slow_one[0m ... [38;2;247;224;138mignored[0m, [38;2;154;140;198mtakes too long[0m
+test [38;2;180;218;255mtests::adds[0m ... [38;2;180;218;255mok[0m
+test [38;2;180;218;255mtests::parses_empty[0m ... [38;2;180;218;255mok[0m
+test [38;2;180;218;255mtests::subtracts[0m ... [1;38;2;242;143;176mFAILED[0m
+
+[38;2;224;184;255mfailures:[0m
+
+[38;2;224;184;255m---- [0m[38;2;180;218;255mtests::subtracts[0m[38;2;224;184;255m stdout ----[0m
+
+[1;38;2;242;143;176mthread[0m '[38;2;180;218;255mtests::subtracts[0m' (20357577) [1;38;2;242;143;176mpanicked[0m at [38;2;251;243;200msrc/lib.rs[0m:[38;2;242;212;155m35[0m:[38;2;242;212;155m9[0m:
+[1;38;2;242;143;176massertion `left == right` failed[0m
+  [38;2;224;184;255mleft[0m: [38;2;195;166;255m3[0m
+ [38;2;224;184;255mright[0m: [38;2;195;166;255m4[0m
+[38;2;154;140;198mnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace[0m
+
+
+[38;2;224;184;255mfailures:[0m
+    [38;2;180;218;255mtests::subtracts[0m
+
+[38;2;224;184;255mtest result:[0m [1;38;2;242;143;176mFAILED[0m. [38;2;242;212;155m2[0m passed; [38;2;242;212;155m1[0m failed; [38;2;242;212;155m1[0m ignored; [38;2;242;212;155m0[0m measured; [38;2;242;212;155m0[0m filtered out; finished in [38;2;242;212;155m0.00s[0m
+
+[1;38;2;242;143;176merror:[0m test failed, to rerun pass [38;2;251;243;200m`--lib`[0m
+   [38;2;224;184;255mDoc-tests[0m demo
+
+[38;2;224;184;255mrunning[0m [38;2;242;212;155m1[0m test
+test [38;2;180;218;255msrc/lib.rs - add (line 3)[0m ... [38;2;180;218;255mok[0m
+
+[38;2;224;184;255mtest result:[0m [38;2;180;218;255mok[0m. [38;2;242;212;155m1[0m passed; [38;2;242;212;155m0[0m failed; [38;2;242;212;155m0[0m ignored; [38;2;242;212;155m0[0m measured; [38;2;242;212;155m0[0m filtered out; finished in [38;2;242;212;155m0.50s[0m
+
+[1;38;2;242;143;176merror:[0m 1 target failed:
+    [38;2;251;243;200m`--lib`[0m
