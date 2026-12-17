@@ -424,3 +424,50 @@ func TestCargoTestScopes(t *testing.T) {
 		})
 	}
 }
+
+// The lines of a Loco app (Rust tracing, in its compact format) and what each
+// part of them is colored as. The ERROR line is made up. The others are the
+// shapes of a real development log.
+func TestLocoScopes(t *testing.T) {
+	const fields = " http.method=GET http.uri=/posts http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (X11) Safari/537.36 environment=development request_id=03e87a3c-5662-4d5c-9a76-9176356e56c9"
+	tests := []struct {
+		line string
+		want []string
+	}{
+		{"2026-12-17T13:30:13.488198Z  WARN app: loco_rs::boot: pretty backtraces are enabled environment=development",
+			[]string{"<timestamp>2026-12-17T13:30:13.488198Z</>", "<level.warn>WARN</>", "<constant>app</>", "<name>loco_rs::boot</>", "<key>environment</>"}},
+		{"2026-12-17T13:30:13.495710Z  INFO app: loco_rs::db::migrate: auto migrating environment=development",
+			[]string{"<level.info>INFO</>", "<name>loco_rs::db::migrate</>"}},
+		{"2026-12-17T13:30:21.058780Z DEBUG http-request: tower_http::trace::on_request: started processing request" + fields,
+			[]string{"<level.debug>DEBUG</>", "<constant>http-request</>", "<name>tower_http::trace::on_request</>", "<http.method>GET</>", "<path>/posts</>", "<uuid>03e87a3c-5662-4d5c-9a76-9176356e56c9</>", "<level.debug>Mozilla/5.0 (X11) Safari/537.36</>"}},
+		{"2026-12-17T13:30:21.102717Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=11 ms status=200" + fields,
+			[]string{"<duration>11 ms</>", "<http.status.2xx>200</>"}},
+		{"2026-12-17T13:30:21.170479Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=1 ms status=304" + fields,
+			[]string{"<http.status.3xx>304</>"}},
+		{"2026-12-17T13:30:21.170479Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=1 ms status=404" + fields,
+			[]string{"<http.status.4xx>404</>"}},
+		{"2026-12-17T13:30:21.170479Z ERROR http-request: tower_http::trace::on_failure: response failed latency=9 ms status=500" + fields,
+			[]string{"<level.error>ERROR</>", "<http.status.5xx>500</>"}},
+		{"2026-12-17T13:34:23.713465Z  INFO loco_rs::controller::views::engine: View file removed paths=[\"/home/dev/demo-app/assets/views/index.html\"]",
+			[]string{"<name>loco_rs::controller::views::engine</>", "<string>\"/home/dev/demo-app/assets/views/index.html\"</>"}},
+		{"2026-12-17T13:30:13.523664Z  INFO app: loco_rs::controller::app_routes: [GET] /posts/{id} environment=development",
+			[]string{"<http.method>GET</>", "<path>/posts/{id}</>"}},
+		{"2026-12-17T13:30:13.524295Z  INFO app: loco_rs::controller::app_routes: +middleware name=\"limit_payload\" environment=development",
+			[]string{"<string>\"limit_payload\"</>"}},
+		// the banner and the cargo lines before the log
+		{"   database: automigrate", []string{"<key>database</>", "<value>automigrate</>"}},
+		{"listening on http://localhost:5150", []string{"<key>listening on</>", "<url>http://localhost:5150</>"}},
+		{"▄▄▄▄▄▄▄  ▄▄▄▄▄▄▄▄▄   ▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄ ▀▀█", []string{"<constant>"}},
+		{"     Running `target/debug/demo_app-cli start`", []string{"<key>Running</>"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			got := tagged(t, "loco", tt.line)
+			for _, want := range tt.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("%q lacks %s", got, want)
+				}
+			}
+		})
+	}
+}

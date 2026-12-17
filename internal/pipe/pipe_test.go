@@ -77,7 +77,7 @@ func checkColored(t *testing.T, file, rule string) {
 }
 
 func TestDetectsAndPreservesText(t *testing.T) {
-	for name, rule := range map[string]string{"unicorn": "unicorn", "git-diff": "git-diff", "nginx-access": "nginx-access", "jsonl": "jsonl", "man": "man", "cargo-test": "cargo-test", "generic": "generic"} {
+	for name, rule := range map[string]string{"unicorn": "unicorn", "git-diff": "git-diff", "nginx-access": "nginx-access", "jsonl": "jsonl", "man": "man", "cargo-test": "cargo-test", "loco": "loco", "generic": "generic"} {
 		checkColored(t, name+"/in.log", rule)
 	}
 }

@@ -1,0 +1,97 @@
+   Compiling demo_app v0.1.0 (/home/dev/demo-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.55s
+     Running `target/debug/demo_app-cli start`
+2026-12-17T13:30:13.488198Z  WARN app: loco_rs::boot: pretty backtraces are enabled (this is great for development but has a runtime cost for production. disable with `logger.pretty_backtrace` in your config yaml) environment=development
+2026-12-17T13:30:13.495710Z  INFO app: loco_rs::db::migrate: auto migrating environment=development
+2026-12-17T13:30:13.510459Z  INFO app: sea_orm_migration::migrator::exec: Applying all pending migrations environment=development
+2026-12-17T13:30:13.510493Z  INFO app: sea_orm_migration::migrator::exec: No pending migrations environment=development
+2026-12-17T13:30:13.510560Z  INFO app: loco_rs::boot: initializers loaded initializers="view-engine" environment=development
+2026-12-17T13:30:13.523414Z  INFO app: loco_rs::controller::app_routes: [GET] /_readiness environment=development
+2026-12-17T13:30:13.523555Z  INFO app: loco_rs::controller::app_routes: [GET] /_ping environment=development
+2026-12-17T13:30:13.523601Z  INFO app: loco_rs::controller::app_routes: [GET] /_health environment=development
+2026-12-17T13:30:13.523622Z  INFO app: loco_rs::controller::app_routes: [GET] /posts environment=development
+2026-12-17T13:30:13.523664Z  INFO app: loco_rs::controller::app_routes: [GET] /posts/{id} environment=development
+2026-12-17T13:30:13.523691Z  INFO app: loco_rs::controller::app_routes: [POST] /api/auth/register environment=development
+2026-12-17T13:30:13.523712Z  INFO app: loco_rs::controller::app_routes: [GET] /api/auth/verify/{token} environment=development
+2026-12-17T13:30:13.523753Z  INFO app: loco_rs::controller::app_routes: [POST] /api/auth/login environment=development
+2026-12-17T13:30:13.523786Z  INFO app: loco_rs::controller::app_routes: [POST] /api/auth/forgot environment=development
+2026-12-17T13:30:13.523804Z  INFO app: loco_rs::controller::app_routes: [POST] /api/auth/reset environment=development
+2026-12-17T13:30:13.523823Z  INFO app: loco_rs::controller::app_routes: [GET] /api/auth/current environment=development
+2026-12-17T13:30:13.523842Z  INFO app: loco_rs::controller::app_routes: [POST] /api/auth/magic-link environment=development
+2026-12-17T13:30:13.523860Z  INFO app: loco_rs::controller::app_routes: [GET] /api/auth/magic-link/{token} environment=development
+2026-12-17T13:30:13.523882Z  INFO app: loco_rs::controller::app_routes: [POST] /api/auth/resend-verification-mail environment=development
+2026-12-17T13:30:13.523903Z  INFO app: loco_rs::controller::app_routes: [GET] /feed environment=development
+2026-12-17T13:30:13.523937Z  INFO app: loco_rs::controller::app_routes: [POST] /feed/{id}/add environment=development
+2026-12-17T13:30:13.523961Z  INFO app: loco_rs::controller::app_routes: [POST] /feed/{id}/dismiss environment=development
+2026-12-17T13:30:13.523999Z  INFO app: loco_rs::controller::app_routes: [GET] / environment=development
+2026-12-17T13:30:13.524295Z  INFO app: loco_rs::controller::app_routes: +middleware name="limit_payload" environment=development
+2026-12-17T13:30:13.524349Z  INFO app: loco_rs::controller::app_routes: +middleware name="catch_panic" environment=development
+2026-12-17T13:30:13.524396Z  INFO app: loco_rs::controller::app_routes: +middleware name="etag" environment=development
+2026-12-17T13:30:13.524678Z  INFO app: loco_rs::controller::app_routes: +middleware name="static" environment=development
+2026-12-17T13:30:13.525008Z  INFO app: loco_rs::controller::app_routes: +middleware name="secure_headers" environment=development
+2026-12-17T13:30:13.525050Z  INFO app: loco_rs::controller::app_routes: +middleware name="forgery_protection" environment=development
+2026-12-17T13:30:13.525341Z  INFO app: loco_rs::controller::app_routes: +middleware name="logger" environment=development
+2026-12-17T13:30:13.525373Z  INFO app: loco_rs::controller::app_routes: +middleware name="request_id" environment=development
+2026-12-17T13:30:13.525394Z  INFO app: loco_rs::controller::app_routes: +middleware name="fallback" environment=development
+2026-12-17T13:30:13.525444Z  INFO app: loco_rs::controller::app_routes: +middleware name="powered_by" environment=development
+2026-12-17T13:30:13.544649Z  INFO app: demo_app::initializers::view_engine: locales loaded environment=development
+
+                      ▄     ▀
+                                 ▀  ▄
+                  ▄       ▀     ▄  ▄ ▄▀
+                                    ▄ ▀▄▄
+                        ▄     ▀    ▀  ▀▄▀█▄
+                                          ▀█▄
+▄▄▄▄▄▄▄  ▄▄▄▄▄▄▄▄▄   ▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄ ▀▀█
+ ██████  █████   ███ █████   ███ █████   ███ ▀█
+ ██████  █████   ███ █████   ▀▀▀ █████   ███ ▄█▄
+ ██████  █████   ███ █████       █████   ███ ████▄
+ ██████  █████   ███ █████   ▄▄▄ █████   ███ █████
+ ██████  █████   ███  ████   ███ █████   ███ ████▀
+   ▀▀▀██▄ ▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀ ██▀
+       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                https://loco.rs
+
+environment: development
+   database: automigrate
+     logger: debug
+compilation: debug
+      modes: server
+
+listening on http://localhost:5150
+2026-12-17T13:30:21.058780Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/ http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=d306c814-f03e-489e-89ce-74127674d162
+2026-12-17T13:30:21.059118Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=303 http.method=GET http.uri=/ http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=d306c814-f03e-489e-89ce-74127674d162
+2026-12-17T13:30:21.091237Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/posts http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=03e87a3c-5662-4d5c-9a76-9176356e56c9
+2026-12-17T13:30:21.102717Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=11 ms status=200 http.method=GET http.uri=/posts http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=03e87a3c-5662-4d5c-9a76-9176356e56c9
+2026-12-17T13:30:21.169123Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/fonts/chivo-mono-latin-400-normal.woff2 http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=909c63cb-480f-4b4c-8255-b403415bdc8e
+2026-12-17T13:30:21.170050Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/fonts/chivo-mono-latin-800-normal.woff2 http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=e5416eca-0aea-46eb-a35b-1bd625d38e30
+2026-12-17T13:30:21.170062Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/app.js http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=eaea9e83-592c-41be-83e3-e18d90c684ee
+2026-12-17T13:30:21.170330Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/app.css http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=059ded9d-badc-40e3-a2da-77af2e494549
+2026-12-17T13:30:21.170479Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=1 ms status=304 http.method=GET http.uri=/static/fonts/chivo-mono-latin-400-normal.woff2 http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=909c63cb-480f-4b4c-8255-b403415bdc8e
+2026-12-17T13:30:21.170868Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=304 http.method=GET http.uri=/static/fonts/chivo-mono-latin-800-normal.woff2 http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=e5416eca-0aea-46eb-a35b-1bd625d38e30
+2026-12-17T13:30:21.170951Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=304 http.method=GET http.uri=/static/app.js http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=eaea9e83-592c-41be-83e3-e18d90c684ee
+2026-12-17T13:30:21.171227Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=200 http.method=GET http.uri=/static/app.css http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=059ded9d-badc-40e3-a2da-77af2e494549
+2026-12-17T13:30:21.186137Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/tokens.css http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=864401ea-e3dc-427d-a6d9-a39af4f6b603
+2026-12-17T13:30:21.186674Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/base.css http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=61605ab4-2f16-441d-92a6-3c6bd1c5f74f
+2026-12-17T13:30:21.186756Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=304 http.method=GET http.uri=/static/tokens.css http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=864401ea-e3dc-427d-a6d9-a39af4f6b603
+2026-12-17T13:30:21.187329Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=304 http.method=GET http.uri=/static/base.css http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=61605ab4-2f16-441d-92a6-3c6bd1c5f74f
+2026-12-17T13:30:21.213078Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/fonts/chivo-mono-latin-500-normal.woff2 http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=810ab8bc-c772-4995-b4ea-747867fc932e
+2026-12-17T13:30:21.213478Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=304 http.method=GET http.uri=/static/fonts/chivo-mono-latin-500-normal.woff2 http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=810ab8bc-c772-4995-b4ea-747867fc932e
+2026-12-17T13:30:23.098580Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/posts http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=cafb7911-e9f3-4f1c-93d9-b6b38aa51927
+2026-12-17T13:30:23.108824Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=10 ms status=200 http.method=GET http.uri=/posts http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=cafb7911-e9f3-4f1c-93d9-b6b38aa51927
+2026-12-17T13:30:23.193168Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/favicon.svg http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=42158ac7-9d78-47f4-89bb-5e3dff608a1b
+2026-12-17T13:30:23.193729Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=304 http.method=GET http.uri=/static/favicon.svg http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=42158ac7-9d78-47f4-89bb-5e3dff608a1b
+2026-12-17T13:30:25.235890Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/feed http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=28defe28-a3f3-4e24-ae26-4679cd271c0a
+2026-12-17T13:30:25.242137Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=6 ms status=200 http.method=GET http.uri=/feed http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=28defe28-a3f3-4e24-ae26-4679cd271c0a
+2026-12-17T13:30:25.286362Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/logos/acme.example.svg http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=73752826-8be8-4613-8ac3-4531df26f42b
+2026-12-17T13:30:25.286710Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/logos/globex.example.png http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=430cb30a-4e8d-4eb6-8e79-63bcce39843f
+2026-12-17T13:30:25.286832Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/static/logos/initech.example.png http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=1c854db5-7922-4630-8859-3bb3b49735af
+2026-12-17T13:30:25.287425Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=1 ms status=200 http.method=GET http.uri=/static/logos/acme.example.svg http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=73752826-8be8-4613-8ac3-4531df26f42b
+2026-12-17T13:30:25.287556Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=200 http.method=GET http.uri=/static/logos/globex.example.png http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=430cb30a-4e8d-4eb6-8e79-63bcce39843f
+2026-12-17T13:30:25.287623Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=200 http.method=GET http.uri=/static/logos/initech.example.png http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 environment=development request_id=1c854db5-7922-4630-8859-3bb3b49735af
+2026-12-17T13:34:23.713465Z  INFO loco_rs::controller::views::engine: View file removed paths=["/home/dev/demo-app/assets/views/feed/index.html"]
+2026-12-17T13:34:23.713497Z  INFO loco_rs::controller::views::engine: View file created paths=["/home/dev/demo-app/assets/views/feed/index.html"]
+2026-12-17T13:34:23.713510Z  INFO loco_rs::controller::views::engine: View file modified paths=["/home/dev/demo-app/assets/views/feed/index.html"] change=Content
+2026-12-17T13:34:55.748004Z  INFO loco_rs::controller::views::engine: View file removed paths=["/home/dev/demo-app/assets/views/feed/index.html"]
+2026-12-17T13:34:55.748036Z  INFO loco_rs::controller::views::engine: View file created paths=["/home/dev/demo-app/assets/views/feed/index.html"]
+2026-12-17T13:34:55.748049Z  INFO loco_rs::controller::views::engine: View file modified paths=["/home/dev/demo-app/assets/views/feed/index.html"] change=Content

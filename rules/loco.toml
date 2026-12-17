@@ -1,0 +1,127 @@
+# Loco (Rust) apps: the log of `cargo loco start`, which is Rust tracing in its
+# compact format, and the banner and cargo lines before it. Other Rust programs
+# that log with tracing-subscriber's compact format are read the same way.
+# The ERROR sample is made up. The others are the shapes of a real development log.
+name = "loco"
+detect = [
+  '^\d{4}-\d\d-\d\dT[\d:.]+Z\s+(?:TRACE|DEBUG|INFO|WARN|ERROR)\s+(?:[\w-]+(?:\{[^}]*\})?: )?\w+(?:::\w+)+: ',
+  '^\s+Running `\S+-cli\b',
+  '^\s*(?:environment|database|logger|compilation|modes):\s+\S+',
+  '^listening on https?://\S+$',
+  '^\s*https://loco\.rs$',
+]
+filenames = ["loco*.log"]
+sample = [
+  '   Compiling demo_app v0.1.0 (/home/dev/demo-app)',
+  '    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.55s',
+  '     Running `target/debug/demo_app-cli start`',
+  '2026-12-17T13:30:13.488198Z  WARN app: loco_rs::boot: pretty backtraces are enabled (this is great for development but has a runtime cost for production) environment=development',
+  '2026-12-17T13:30:13.495710Z  INFO app: loco_rs::db::migrate: auto migrating environment=development',
+  '2026-12-17T13:30:13.523664Z  INFO app: loco_rs::controller::app_routes: [GET] /posts/{id} environment=development',
+  '2026-12-17T13:30:13.524295Z  INFO app: loco_rs::controller::app_routes: +middleware name="limit_payload" environment=development',
+  '2026-12-17T13:30:21.058780Z DEBUG http-request: tower_http::trace::on_request: started processing request http.method=GET http.uri=/ http.version=HTTP/1.1 http.user_agent=Mozilla/5.0 (X11) Safari/537.36 environment=development request_id=d306c814-f03e-489e-89ce-74127674d162',
+  '2026-12-17T13:30:21.059118Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=0 ms status=303 http.method=GET http.uri=/ http.version=HTTP/1.1 environment=development request_id=d306c814-f03e-489e-89ce-74127674d162',
+  '2026-12-17T13:30:21.102717Z DEBUG http-request: tower_http::trace::on_response: finished processing request latency=11 ms status=200 http.method=GET http.uri=/posts http.version=HTTP/1.1 environment=development',
+  '2026-12-17T13:31:02.401337Z ERROR http-request: tower_http::trace::on_failure: response failed latency=9 ms status=500 http.method=POST http.uri=/posts environment=development',
+  '2026-12-17T13:34:23.713465Z  INFO loco_rs::controller::views::engine: View file removed paths=["/home/dev/demo-app/assets/views/index.html"]',
+  'environment: development',
+  '   database: automigrate',
+  'listening on http://localhost:5150',
+  '                https://loco.rs',
+  '▄▄▄▄▄▄▄  ▄▄▄▄▄▄▄▄▄   ▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄ ▀▀█',
+]
+
+# The banner that Loco prints once it is up.
+[[context.default.rule]]
+regex = '^[ ▀▄█]*[▀▄█][ ▀▄█]*$'
+scope = "constant"
+stop = true
+
+[[context.default.rule]]
+regex = '^\s*(https://loco\.rs)$'
+captures = ["url"]
+stop = true
+
+[[context.default.rule]]
+regex = '^\s*(environment|database|logger|compilation|modes):\s+(.+)$'
+captures = ["key", "value"]
+stop = true
+
+[[context.default.rule]]
+regex = '^(listening on) (\S+)$'
+captures = ["key", "url"]
+stop = true
+
+# Cargo's lines before the app starts.
+[[context.default.rule]]
+regex = '^\s+(Compiling|Checking|Fresh)\s+(\S+)\s+(v\d\S*)'
+captures = ["key", "name", "number"]
+
+[[context.default.rule]]
+regex = '^\s+(Finished|Running|Blocking|Downloading|Downloaded|Updating)\b'
+captures = ["key"]
+
+[[context.default.rule]]
+regex = '^\s+Running `([^` ]+)'
+captures = ["path"]
+
+[[context.default.rule]]
+regex = '\bin ([\d.]+s)\s*$'
+captures = ["duration"]
+
+# A tracing line: the time, the level, the span if there is one, and the target
+# (a module path). Groups 2 to 6 are the levels, of which one matches.
+[[context.default.rule]]
+regex = '^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s+(?:(TRACE)|(DEBUG)|(INFO)|(WARN)|(ERROR))\s+(?:([\w-]+(?:\{[^}]*\})?): )?(\w+(?:::\w+)+): '
+captures = ["timestamp", "level.debug", "level.debug", "level.info", "level.warn", "level.error", "constant", "name"]
+
+# The fields of a request.
+[[context.default.rule]]
+regex = '\bstatus=(2\d\d)\b'
+captures = ["http.status.2xx"]
+
+[[context.default.rule]]
+regex = '\bstatus=(3\d\d)\b'
+captures = ["http.status.3xx"]
+
+[[context.default.rule]]
+regex = '\bstatus=(4\d\d)\b'
+captures = ["http.status.4xx"]
+
+[[context.default.rule]]
+regex = '\bstatus=(5\d\d)\b'
+captures = ["http.status.5xx"]
+
+[[context.default.rule]]
+regex = '\bhttp\.method=([A-Z]+)'
+captures = ["http.method"]
+
+[[context.default.rule]]
+regex = '\bhttp\.uri=(\S+)'
+captures = ["path"]
+
+[[context.default.rule]]
+regex = '\blatency=(\d+(?:\.\d+)? ?(?:ns|µs|us|ms|s))\b'
+captures = ["duration"]
+
+[[context.default.rule]]
+regex = '\brequest_id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
+captures = ["uuid"]
+
+# The user agent runs up to the next field, and is not worth reading.
+[[context.default.rule]]
+regex = '\bhttp\.user_agent=(.*?)(?: \w+=|$)'
+captures = ["level.debug"]
+
+# A route that Loco lists at start-up: [GET] /posts/{id}
+[[context.default.rule]]
+regex = '\[(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\] (\S+)'
+captures = ["http.method", "path"]
+
+[[context.default.rule]]
+regex = '"[^"]*"'
+scope = "string"
+
+[[context.default.rule]]
+regex = '\b([a-z_][\w.]*)='
+captures = ["key"]

@@ -3,7 +3,7 @@ title How mgnt chooses the rule for a log
 query how mgnt detects which rule file fits a log, locks on, and switches later
 root ..
 entry sample
-stamped 2026-12-17T02:37:28.307Z git fd6a354 dirty
+stamped 2026-12-17T14:22:27.352Z git e887eaa dirty
 
 summary
   `mgnt` does not know the kind of log up front. It holds the first lines, scores every rule's `detect` patterns against them, and locks on to the best rule, or to `generic` when nothing scores high enough.
@@ -142,7 +142,7 @@ component builtinNames  List of built-in rules
   lines 39  func TestExpectedBuiltins(t *testing.T) {
     fp 0e4ce022
   lines 40  want := "cargo-test,compiler,cron,curl-verbose,docker-build…
-    fp 31ac4c75
+    fp 4d4dad06
     40 -> cargoRule  names cargo-test
   lines 41-44  if got := strings.Join(config.BuiltinNames(config.Rules), "…
     fp f9873526 f8a8c30d c2b7df62 c2b7df62
