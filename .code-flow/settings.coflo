@@ -1,0 +1,129 @@
+coflo 1.0
+title How a setting is written, read, and overridden
+query how config.toml is changed by magenta config set, loaded by mgnt, and overridden for one run
+root ..
+entry setCmd
+stamped 2026-12-14T23:44:03.530Z git fd6a354 dirty
+
+summary
+  Settings live in one file, `config.toml`. `magenta config set` edits it in place, and `mgnt` reads it on start. An option of one `mgnt` run changes a setting for that run only.
+
+  - `config set` checks the value for its key, edits the text of the file (keeping comments and other lines), and installs the result only if the whole file loads. A bad value never lands.
+  - Loading gives the defaults for a missing file, rejects unknown settings, and treats an old `theme` value (a colorscheme name) as a deprecated spelling that still works.
+  - `mgnt` options and `--set key=value` are applied last, through `Apply`, which checks the whole new config first. They are never written to disk.
+
+diagram
+  flowchart TD
+      setCmd["magenta config set"] --> set["Write one key"]
+      set --> setKey["Edit the text"]
+      set --> load["Load and check"]
+      load --> validate["Validate the values"]
+      load --> legacy["Old theme values"]
+      setCmd --> legacy
+      overrides["mgnt options"] --> setup["Load the settings"]
+      setup --> load
+      setup --> apply["Apply for this run"]
+      apply --> validate
+
+component setCmd  magenta config set
+  file internal/magentacli/commands.go
+  note Flag parsing stops after the key, so a value like --exact is a value. An old theme value is translated to a colorscheme first.
+  lines 390  func setCmd(a *app) *cobra.Command {
+    fp 98b52412
+  lines 391  c := &cobra.Command{
+    fp 8b83250f
+  lines 396  RunE: func(_ *cobra.Command, args []string) error {
+    fp b03a4b1d
+  lines 397-413  key, value := args[0], args[1]
+    fp 91d566eb 7eeb271c 19dd6179 83ba39d1 f6baf4e2 7ec0e9db ac8791e6 c2b7df62
+    fp 5ec89347 c2b7df62 9e111375 c2b7df62 e2330ab9 ac8791e6 c2b7df62 1e447a47
+    fp 79cefb99
+    398 -> legacy  config.LegacyTheme(value)
+    409 -> set  config.Set(key, value)
+  lines 416-418  c.Flags().SetInterspersed(false)
+    fp 8d7122be 328313ea c2b7df62
+
+component set  Write one key
+  file internal/config/config.go
+  note Turns the value into TOML by key, edits the text, writes a temp file, and renames it over the file once it loads.
+  lines 237  func Set(key, value string) error { return SetFile(Path(), …
+    fp 5f0a0279
+  lines 240-241  func SetFile(path, key, value string) error {
+    fp 272fd6c8 641a3a31
+  lines 265-290  var src string
+    fp 1e9d9378 791d22c3 4851297e 2db8dfd5 d72fd683 c2b7df62 2a1d7c9d ded05f38
+    fp ecad25fe c2b7df62 be62de71 da39a3ee 5efe06fb d72fd683 c2b7df62 ef7c29b5
+    fp 961a8b3a d72fd683 c2b7df62 c294cd0a 14a5d239 346011b7 b922dc58 c2b7df62
+    fp 685003db c2b7df62
+    275 -> setKey  setKey(src, table, name, lit)
+    285 -> load  LoadFile(tmp)
+
+component setKey  Edit the text
+  file internal/config/config.go
+  note Replaces the line of the key, or a commented-out placeholder for it, and otherwise adds a line to the end of its table.
+  lines 314  func setKey(src, table, name, lit string) string {
+    fp f9df032d
+  lines 334-360  for i, l := range lines {
+    fp 5c91355d ff20d20a f6445922 6117dc9a 8b498d8e 7d642023 c2b7df62 eee0bbba
+    fp c2b7df62 28d74557 eee0bbba c2b7df62 2eb85fdd 0bc340cc 39cfc44b c2b7df62
+    fp 2e13f041 b72a8014 c2b7df62 60d646d6 7ea41852 c2b7df62 c2b7df62 c0b9cf78
+    fp d6b39694 39cfc44b c2b7df62
+
+component load  Load and check
+  file internal/config/config.go
+  note A missing file gives the defaults. Any problem returns the defaults with an error that names the file and line.
+  lines 120-124  func LoadFile(path string) (Config, error) {
+    fp 24d2cce7 ad210103 3029d10a 394f5a0b 2c33540c
+  lines 129-158  md, err := toml.Decode(string(data), &c)
+    fp 1cb17f3a 02bf184f c49b496e 871bfe7e c2b7df62 b11c5bef c2b7df62 9fd166eb
+    fp 32781922 c2b7df62 8ac6bf08 fdc2b831 97c9265a 9efb5328 3528ba35 39a4f35d
+    fp c2b7df62 8f2372e7 c4b8ec35 f6baf4e2 93ef62fc 3a45b300 c2b7df62 333550be
+    fp c2b7df62 3c914f6e b11c5bef c2b7df62 2c33540c c2b7df62
+    141 -> legacy  LegacyTheme(c.Theme)
+    154 -> validate  c.Validate()
+
+component validate  Validate the values
+  file internal/config/config.go
+  note The colorscheme cannot be empty, the theme is auto, dark, or light, the buffer is at least 1, and ansi is strip or keep.
+  lines 101-114  // Validate checks the values of c.
+    fp 4821fefd 3d63a25e 4801b7e2 4ff126c3 309b58b3 2b87de4e 4d14ce93 602a2aaa
+    fp b626b971 30d4deed 19237ee1 c2b7df62 79cefb99 c2b7df62
+
+component legacy  Old theme values
+  file internal/config/config.go
+  note Before colorschemes had their own setting, theme named one, such as magenta-dark or mono. It still works and is reported as deprecated.
+  lines 26-36  func LegacyTheme(value string) (colorscheme, theme string, …
+    fp 763827ef 4801b7e2 3e9e4655 125fb5b8 6a0917b8 0b31778e fddac7f8 32d626c1
+    fp c2b7df62 3d565f8f c2b7df62
+
+component overrides  mgnt options
+  file internal/mgnt/mgnt.go
+  note The options --colorscheme, --theme, --ansi, --buffer, --fzf-opts, --no-preview, and --set are collected as overrides.
+  lines 95  func Run(env Env, args []string) int {
+    fp a8dd3285
+  lines 137-156  var over []override
+    fp 7db8a17c 9ae788a7 c4be758e 61c8406b 27065227 a8327fc5 c2b7df62 c2b7df62
+    fp e260f8cf 479ce77d c2b7df62 bda63858 48dd0a7e af2e4d04 71be00bd 7f923f79
+    fp c2b7df62 9bb4b3f4 c2b7df62 95bafb55
+    156 -> setup  setup(env, over)
+
+component setup  Load the settings
+  file internal/mgnt/mgnt.go
+  note A problem in config.toml is a warning and the defaults are used, so a typo never stops a log. The options of this run come last.
+  lines 186-192  func setup(env Env, over []override) (*session, error) {
+    fp ba28c288 94cba8df dc9beaf8 02bf184f 87f95095 186717c9 c2b7df62
+    188 -> load  config.Load()
+  lines 196-208  // Options of this run come last, so they win over the file.
+    fp dc4f0055 fb56e1ab 7a2d1dbb 1aabc381 1e8da061 c2b7df62 c2b7df62 c2b7df62
+    fp 35133f6f b7d1d002 ab566169 d46727b5 c2b7df62
+    199 -> apply  cfg.Apply(n.key, n.val)
+
+component apply  Apply for this run
+  file internal/config/config.go
+  note Changes a copy of the config, checks the copy, and only then replaces the config, so a bad value changes nothing.
+  lines 162-164  func (c *Config) Apply(key, value string) error {
+    fp 366c552c d4807541 7a8d2849
+  lines 191-199  default:
+    fp 71b82212 f3d93580 c2b7df62 93983af5 d72fd683 c2b7df62 e7a5bf20 79cefb99
+    fp c2b7df62
+    194 -> validate  n.Validate()

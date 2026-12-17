@@ -1,0 +1,101 @@
+coflo 1.0
+title Follow or pager, how mgnt picks a mode
+query how the interactive view decides between following a log and opening the pager
+root ..
+entry loop
+stamped 2026-12-14T10:56:10.436Z git fd6a354 dirty
+
+summary
+  In a terminal, `mgnt` starts undecided and collects the first lines in the ring buffer. What those lines look like tells a command with a lot of output ready (`git log`) from a log that trickles in (`tail -f`).
+
+  - More than a screenful of rows ready at once opens the full-screen pager at the first line, unless `TERM=dumb`.
+  - Otherwise, once the input ends or goes quiet for 60 ms, mgnt prints lines as they arrive, into the normal scrollback (follow).
+  - Reading is throttled so the producer is held back by the pipe: a quarter of the ring when following, a few screens ahead in the pager.
+
+diagram
+  flowchart TD
+      loop["Event loop"] --> throttle["May it read more?"]
+      loop --> settle["After each batch"]
+      settle --> decide["Decide the mode"]
+      settle --> armDecide["Quiet timer, 60 ms"]
+      armDecide --> decide
+      decide --> big{"More than a screenful?"}
+      big -- yes --> pager["Full-screen pager"]
+      big -- no --> follow["Follow, print as it comes"]
+      throttle -- paging --> pager
+
+component loop  Event loop
+  file internal/mgnt/interactive.go
+  note One select loop. A terminal that cannot be addressed starts in follow mode, and each batch or quiet timer calls settle or decide.
+  lines 285  func (s *session) interactive(files []string, fzf string) (…
+    fp bbc04be2
+  lines 304-309  ring := buffer.New(max(s.cfg.Buffer, pagerMinRing))
+    fp f16da279 d3960f45 fe7a25db faaf7d25 9926f8ab c2b7df62
+  lines 369  for {
+    fp 87f3abb7
+  lines 378-383  itemsC := items
+    fp aeeb5df8 77d839b9 516c8b29 c2b7df62 e78ee2ac 733f422e
+    379 -> throttle  v.mayRead()
+  lines 405  default:
+    fp 71b82212
+  lines 411  v.settle()
+    fp ec09ab28
+    411 -> settle  v.settle()
+  lines 419-422  case <-v.decideC():
+    fp 1ff9169a ea59263f 8f359ce4 ec09ab28
+    421 -> decide  the input was quiet for decideAfter
+    422 -> settle  v.settle()
+
+component throttle  May it read more?
+  file internal/mgnt/interactive.go
+  note Holds the producer back by not reading from the channel, so the pipe fills and the program that writes it waits.
+  lines 267-279  // backlogFull says that enough has been read ahead of what…
+    fp a977c224 bd7a6ab7 bc15c750 c2b7df62 da39a3ee 790feefa 8685f1c4 f766b205
+    fp 8291e1f4 d1f13c4c c2b7df62 34d2897b c2b7df62
+    276 -> pager  paging asks the pager how far ahead it is
+
+component settle  After each batch
+  file internal/mgnt/interactive.go
+  note Shows what can be shown for the current mode. While undecided it asks decide, and arms the quiet timer if still undecided.
+  lines 237-260  func (v *view) settle() {
+    fp 51b498e7 96505948 cb1a5f4d bf140efb 4c2f15d4 ba0dd597 cd33764f c2b7df62
+    fp c2b7df62 a0182041 f0de02e6 45ad197d 34fc5c2f 34228c33 c2b7df62 4ce25bf3
+    fp 9855b51d c2b7df62 45d1630f dfa4c040 c2b7df62 c2b7df62 36aa3924 c2b7df62
+    241 -> decide  v.decide(false)
+    243 -> armDecide  still undecided
+    247 -> follow  v.pumpFollow()
+
+component armDecide  Quiet timer, 60 ms
+  file internal/mgnt/interactive.go
+  note The timer is reset each time more input arrives, so it fires only after decideAfter of quiet.
+  lines 29-31  // decideAfter is how long the input must be quiet, once so…
+    fp dee789a5 10c56c84 bf648e4d
+  lines 214-227  func (v *view) armDecide() {
+    fp 47b9082d afed6866 5dd2490f 41a5cdfa d9fd0a29 e78ee2ac f46cc7b0 71b82212
+    fp c2b7df62 c2b7df62 74083982 c2b7df62 e1b37aaa c2b7df62
+
+component decide  Decide the mode
+  file internal/mgnt/interactive.go
+  note A screenful is the number of rows minus one. The rows of the pending lines are counted with wrapping.
+  lines 199-212  // decide leaves the undecided mode. More than a screenful …
+    fp 3173aa33 49a07c85 56301afe 6b3baa4c d21a928a 0dad7e46 4801b7e2 55849c26
+    fp 6011106b a0545d44 4924c3be f0de02e6 c2b7df62 c2b7df62
+    207 -> pager  more than a screenful is already read
+    210 -> follow  the input ended or went quiet
+
+component follow  Follow, print as it comes
+  file internal/mgnt/interactive.go
+  note Prints every ring line not shown yet. If lines were dropped before they could be shown, it says how many.
+  lines 160-178  // pumpFollow prints every line not shown yet.
+    fp c3ada44f 566a5f8f 9ed1a33f 63143b6f c2b7df62 5aef29ce 14724f48 0ed31086
+    fp c2b7df62 87f3abb7 ca66a652 5c5eef23 63143b6f c2b7df62 cdf64ea4 f4c3729f
+    fp c2b7df62 c2b7df62 c2b7df62
+
+component pager  Full-screen pager
+  file internal/mgnt/pager.go
+  note Enters the alternate screen at the first line. It reads a few screens below the screen and never so far that the top line would be evicted.
+  lines 70-76  func (v *view) enterPaging() {
+    fp f8dd6fda e0c49ebf 87175d60 c29c2062 1e1a6023 dfa4c040 c2b7df62
+  lines 194-207  func (v *view) wantMore() bool {
+    fp e788c85a a5d44041 b3c9422c c2b7df62 23153d1a 83249359 b3c9422c c2b7df62
+    fp cd4addfb b36f6a25 c2b7df62 d21a928a 6ea62c49 c2b7df62

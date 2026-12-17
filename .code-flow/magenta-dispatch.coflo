@@ -1,0 +1,98 @@
+coflo 1.0
+title How the magenta command is dispatched
+query how magenta decides what a command line means and which command runs
+root ..
+entry run
+stamped 2026-12-14T10:56:10.593Z git fd6a354 dirty
+
+summary
+  `magenta` manages rules, colorschemes, and settings, and never shows logs. People sometimes use it as if it were `mgnt`, so a guard looks at the command line before cobra does.
+
+  - The guard exits 2 with a pointer to `mgnt` for options that belong to `mgnt`, for a log piped in with no arguments, and for an existing file as the first argument. It never reads stdin.
+  - Otherwise cobra runs the command tree: `init`, `rule`, `colorscheme`, `preview`, `detect`, `config`, `doctor`. `theme` is the old name of `colorscheme` and prints a deprecation notice.
+  - The exit status is 0, the code of an `exitError` (1 for most failures), or 2 for a cobra usage error.
+
+diagram
+  flowchart TD
+      run["magentacli.Run"] --> guard["Guard"]
+      guard -- looks like mgnt --> wrong(["Exit 2, use mgnt"])
+      guard -- an ordinary command --> root["Build the command tree"]
+      root --> init["init"]
+      root --> kind["rule and colorscheme"]
+      root --> detect["detect"]
+      kind --> group["Group with did you mean"]
+
+component run  magentacli.Run
+  file internal/magentacli/app.go
+  note Runs the guard, turns the old theme command into colorscheme, executes cobra, and maps what comes back to an exit status.
+  lines 83-117  func Run(env Env, args []string) int {
+    fp a8dd3285 af2c1729 1d47ffc0 c2b7df62 59246eec 4b262912 280201cb dcce457b
+    fp ff7ab3fe c2b7df62 3f634b19 5257e1d7 269ae1f9 12edc889 49d6bb22 d249fe0e
+    fp 06d3d9b2 c2b7df62 ec1b1f40 caf46885 a56f25cc 2aa1ce1a c2b7df62 384862ef
+    fp c2b7df62 f374daa9 8701c832 c90281ed 7e5d8484 ae5a03fd 41a5cdfa d717216d
+    fp c2b7df62 7f923f79 c2b7df62
+    84 -> guard  before cobra sees the arguments
+    93 -> root  a.root()
+
+component guard  Guard
+  file internal/magentacli/guard.go
+  note Never reads stdin. magenta preview has an option called --theme of its own, so that one is allowed.
+  lines 12  var subcommands = []string{"init", "rule", "colorscheme", "…
+    fp a3b25dee
+  lines 30-62  // guard catches the ways people use magenta as if it were …
+    fp 8db802af 4eaf2d36 ab6aa319 9f84b5b4 73491d0f 5f7569a8 dbd6c0f5 60418925
+    fp 00310a54 4f9cac8d c2b7df62 c1e1bd9e 60073b60 fcb64e58 5a8571b9 c2b7df62
+    fp e8aa4a2b 518763f8 c2b7df62 c2b7df62 4801b7e2 05a901b6 7c3c7fc5 8cf7a127
+    fp 5a8571b9 74991b72 0d08c3af 0470e93a 5a8571b9 c2b7df62 c2b7df62 9b4f665a
+    fp c2b7df62
+
+component root  Build the command tree
+  file internal/magentacli/app.go
+  note Adds init, rule, colorscheme, preview, detect, config, and doctor to the root command.
+  lines 119-120  func (a *app) root() *cobra.Command {
+    fp 4dbfc630 877a0d57
+  lines 134-144  root.AddCommand(
+    fp 0b26441e cda11b35 ae7e00a8 af43b19d dfaa2432 ca3d708a 12378822 fc18c1cc
+    fp e7064f0b 58b33f58 c2b7df62
+    135 -> init  a.initCmd()
+    136 -> kind  a.kindCmd(ruleKind)
+    139 -> detect  a.detectCmd()
+
+component group  Group with did you mean
+  file internal/magentacli/app.go
+  note A command that only groups subcommands. An unknown subcommand is an error that suggests close names.
+  lines 146-162  // group makes a command that only groups subcommands, with…
+    fp 60288431 42e50e0d 3a705d62 518ea114 56f55f5c 0d7ba2d8 79cefb99 c2b7df62
+    fp 83355d23 10141f1d 4a1a99cc c2b7df62 376fd6d4 c2b7df62 10d3d00a 328313ea
+    fp c2b7df62
+
+component kind  rule and colorscheme
+  file internal/magentacli/manage.go
+  note The two kinds share one set of commands: list, show, new, edit, check. Colorschemes also have use.
+  lines 27-30  var (
+    fp fb59d47e e4ecd642 f721580e e7064f0b
+  lines 34-36  func (a *app) kindCmd(k kindInfo) *cobra.Command {
+    fp 0ce324a8 df36cd8e f77e3094
+    35 -> group  group(k.noun, ...)
+  lines 62-69  if k.kind == config.Colorschemes {
+    fp 6a9eca99 925fef83 784b2756 701463ba 903490f9 c2b7df62 328313ea c2b7df62
+
+component init  init
+  file internal/magentacli/commands.go
+  note Writes config.toml and copies every built-in rule and colorscheme into the config directory. A file that already exists is kept.
+  lines 58-66  func (a *app) initCmd() *cobra.Command {
+    fp 81ab1630 9c7f9f84 b64ae0c4 54b0356e 6b2004a7 113d9471 d3e64dcf d643a4ee
+    fp ba284ee1
+  lines 82-99  if err := put(config.Path(), []byte(defaultConfig)); err !=…
+    fp 1c6d3c06 ac8791e6 c2b7df62 2b227ad7 ccca0167 8cc6b4d6 02bf184f ac8791e6
+    fp c2b7df62 085a1747 ac8791e6 c2b7df62 c2b7df62 c2b7df62 79cefb99 fe464369
+    fp c2b7df62 c2b7df62
+
+component detect  detect
+  file internal/magentacli/commands.go
+  note Scores a file against every rule, the same way mgnt does, and says which rule it would pick. It never reads stdin.
+  lines 177  func (a *app) detectCmd() *cobra.Command {
+    fp cd85c0c5
+  lines 185-198  RunE: func(_ *cobra.Command, args []string) error {
+    fp b03a4b1d 154a508f 7781ce31 5e51df9f c2b7df62 6c6ddeda 02bf184f ac8791e6
+    fp c2b7df62 25fb8eb4 4b3fd324 f6d76d8d c2b7df62 967c4497

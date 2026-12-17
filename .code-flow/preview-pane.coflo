@@ -1,0 +1,150 @@
+coflo 1.0
+title The search preview pane
+query how the fzf preview pane and its keys talk to the running mgnt
+root ..
+entry searchRun
+stamped 2026-12-14T10:56:10.676Z git fd6a354 dirty
+
+summary
+  fzf draws the preview by running a command for each focused line. That command is `mgnt __preview`, a second process, so it asks the running mgnt for the pane over a private Unix socket. The same helper also decides what the keys do.
+
+  - `Searcher.Run` starts a preview server on a socket in a private temp directory, and gives fzf the helper as its `--preview` command and as the action of a few keys.
+  - The helper sends `seq rows cols` and the server answers with the lines around that line, with a marker on the focused one. It never fails, and falls back to one dim line.
+  - Enter opens the preview and pauses the list, so new lines wait in the ring. Up and Down scroll the preview while it is open. Esc closes it, or leaves fzf when it is closed.
+
+diagram
+  flowchart TD
+      searchRun["Searcher.Run"] --> start["Start the server"]
+      searchRun --> bind["Give fzf the preview and binds"]
+      start --> serve["Serve the socket"]
+      bind --> helper["mgnt __preview SEQ"]
+      bind --> previewKeys["Preview keys"]
+      previewKeys --> keys["mgnt __preview --key"]
+      helper --> serve
+      keys --> serve
+      serve --> handle["Answer one request"]
+      handle --> render["Draw the pane"]
+      handle --> gate["Pause the list"]
+
+component searchRun  Searcher.Run
+  file internal/search/search.go
+  note Starts the preview server when the plan has a preview, and ties the pause of the list to it.
+  lines 243  func (s *Searcher) Run(mgntOpts string, order Order) Result…
+    fp 1f697d75
+  lines 247-261  plan := s.plan
+    fp 16bbb1d8 f6d56ef5 535602d8 244804df 354cb270 b8335b65 c1968d0a 479c95be
+    fp b44c8e2f 41a5cdfa 89142462 34343127 5fd55a68 c2b7df62 c2b7df62
+    253 -> start  startPreview
+    259 -> gate  prev.onOpen = feedGate.set
+  lines 262  args, err := BuildArgs(plan, previewCmd, s.o.Config, mgntOp…
+    fp 2cecfd8f
+    262 -> bind  BuildArgs(plan, previewCmd, ...)
+
+component start  Start the server
+  file internal/search/preview.go
+  note Makes a private (0700) temp directory, listens on a Unix socket in it, and serves in a goroutine. Close removes the directory.
+  lines 64-72  func startPreview(ring *buffer.Ring, o *PreviewOptions) (*p…
+    fp 6aafdbc9 d2c1175c b99e69d9 c2b7df62 d89ba4db 02bf184f c6f1ced7 c2b7df62
+    fp 2ad4e1c5
+  lines 84-93  ln, err := net.Listen("unix", sock)
+    fp f341259f 02bf184f 058f8b69 c6f1ced7 c2b7df62 f911da55 56582c2c d0f95809
+    fp b547a941 c2b7df62
+    91 -> serve  go p.serve()
+
+component serve  Serve the socket
+  file internal/search/preview.go
+  note Each connection gets a 5 second deadline and one request line of at most 256 bytes.
+  lines 123-148  func (p *previewServer) serve() {
+    fp 284d98ad a4f13e2d 87f3abb7 a5e70124 02bf184f 63143b6f c2b7df62 56582c2c
+    fp 10631cf6 a4f13e2d 91279487 a5824037 c4b82d30 02bf184f 63143b6f c2b7df62
+    fp a59b6596 e4e64f9d 0aa84182 5d93d752 c97a502a 117b8da9 c2b7df62 f2a7d483
+    fp c2b7df62 c2b7df62
+    139 -> handle  p.handle(strings.Fields(line))
+
+component handle  Answer one request
+  file internal/search/preview.go
+  note open and close pause and resume the list. scroll N moves the window. seq rows cols draws the pane.
+  lines 152-190  func (p *previewServer) handle(f []string) []byte {
+    fp 61c827c2 cf448957 461d0fa0 f32fc6a2 a6b97309 df21b8c9 0791bef7 8d5d4cb3
+    fp c2b7df62 868b42cc c2b7df62 92959b23 461d0fa0 acb250ff bed025b2 ccd7eaf4
+    fp a8f46a98 0750789b c2b7df62 868b42cc c2b7df62 055736dd 79cefb99 c2b7df62
+    fp 357bae90 f8948bc9 3323d402 a905e70d 79cefb99 c2b7df62 461d0fa0 acb250ff
+    fp b7873fdf 391582b6 c2b7df62 34dd46c4 055367fa 117e5db2 c2b7df62
+    159 -> gate  cb(f[0] == "open")
+    187 -> render  renderShifted
+
+component gate  Pause the list
+  file internal/search/search.go
+  note While the preview is open nothing is written to fzf, so the list holds still. The lines wait in the ring.
+  lines 333-357  // gate lets the preview pause what is written to fzf. Whil…
+    fp 8b13b9ba 0f312a5a 58d012fa a75b7390 498f8cf5 6919c02c 720732e6 8a3865ca
+    fp c2b7df62 da39a3ee e56318d8 da39a3ee 11c6ca1d 73baef0b 80e86e25 63143b6f
+    fp c2b7df62 7acfbd07 8e28fc3e 50614037 ffa1640a 59cee128 c2b7df62 94857a4d
+    fp c2b7df62
+  lines 359-377  // wait blocks while paused. It returns false if stop was c…
+    fp ca13db2a 0bb9eabf 80e86e25 b36f6a25 c2b7df62 87f3abb7 7acfbd07 7d3ae4e9
+    fp 2a000c1c 386437de b36f6a25 c2b7df62 e78ee2ac 312826f4 a89dca5a b3c9422c
+    fp c2b7df62 c2b7df62 c2b7df62
+
+component render  Draw the pane
+  file internal/search/preview.go
+  note Takes the lines around the focused one from the ring, sized to the pane, and marks the focused line with a reversed arrow.
+  lines 208  func renderShifted(ring *buffer.Ring, seq uint64, rows, col…
+    fp f8c6025b
+  lines 221-229  textCols := max(cols-gutterWidth, 1)
+    fp faea3c38 323fef33 8996715e 06101c1c c2b7df62 4514dc67 1691ef75 323dd29e
+    fp c2b7df62
+  lines 246-262  var out bytes.Buffer
+    fp 70e39a4c 5c91355d dd88b6e7 4c1125b3 bb23078f dd459883 41a5cdfa ad67375b
+    fp c2b7df62 62c63ff4 00de0ae9 71198e4e c2b7df62 aa0e4d06 c2b7df62 143bcfe5
+    fp c2b7df62
+
+component bind  Give fzf the preview and binds
+  file internal/search/search.go
+  note The preview command is passed as --preview, and each key bind has the helper put in.
+  lines 137  func BuildArgs(plan Plan, previewCmd string, cfg config.Con…
+    fp d233d77f
+  lines 152-156  if plan.Preview && previewCmd != "" {
+    fp e2e8308d cd1d8e06 8a738537 07b202fb c2b7df62
+    153 -> helper  fzf runs it for each focused line
+  lines 170-174  helper := strings.TrimSuffix(previewCmd, " {1}")
+    fp 8a50d6e2 d35f7462 cc89080a c2b7df62 c2b7df62
+    172 -> keys  --bind key:transform:helper --key NAME
+
+component previewKeys  Preview keys
+  file internal/search/fzfversion.go
+  note The keys that run the helper while the preview exists. Closed, they do what they always do. Open, the movement keys scroll the preview.
+  lines 103-118  // previewKeys are the keys that run the helper while the p…
+    fp a536fea8 33fd9925 2ce1cf6a 5a6cca86 44188f06 ef57c63e 39560a7d 4d89e5c1
+    fp 9df7a8be c089162d 91aedfdc c2b7df62 da39a3ee bd4a3f0a 01b435c4 c2b7df62
+    117 -> keys  transform runs the helper with --key
+
+component helper  mgnt __preview SEQ
+  file internal/search/preview.go
+  note Reads the pane size from fzf's environment, asks the server, and copies the answer. Every failure prints one dim line and returns 0.
+  lines 270  func PreviewHelper(args []string, getenv func(string) strin…
+    fp 6819e455
+  lines 292-294  if key != "" {
+    fp ad90f27c 37439e54 c2b7df62
+    293 -> keys  --key
+  lines 298-320  rows, cols := getenv("FZF_PREVIEW_LINES"), getenv("FZF_PREV…
+    fp 9d2983ba 42dbb161 9553ea59 c2b7df62 11ad83e1 54260c52 c2b7df62 64430c64
+    fp 02bf184f 4c093d80 c2b7df62 91279487 a5824037 c6435e4a 4c093d80 c2b7df62
+    fp 204f69f8 5b0b26a8 4c093d80 c2b7df62 0762723e 06d3d9b2 c2b7df62
+    311 -> serve  seq rows cols
+
+component keys  mgnt __preview --key
+  file internal/search/preview.go
+  note Prints the one fzf action to take. Whether the preview is open comes from $FZF_PREVIEW_LABEL.
+  lines 353-358  func keyHelper(sock, key string, getenv func(string) string…
+    fp f2cfcbd3 80470a48 b5491572 4206c2d5 b02a9386 c2b7df62
+  lines 365-386  opened := func() { request(sock, "open") }
+    fp 1d0f4602 3426edd8 7a8d2849 424707bf 5bfa299e 1e391b6f c2b7df62 d330d20a
+    fp fb5325b0 0640b9e7 9df37e6f 25d480ea c2b7df62 6dff0ee6 3a564a44 62f7d612
+    fp 9df37e6f d330d20a fb5325b0 c2b7df62 6dff0ee6 3a564a44
+    365 -> serve  open
+    366 -> serve  close
+  lines 397-408  case "up", "down", "page-up", "page-down":
+    fp 8a6be9dd 5bfa299e ad980258 c2b7df62 087c4c51 1ba8a934 25d480ea c2b7df62
+    fp 44c21ae6 c2b7df62 25d480ea c2b7df62
+    402 -> serve  scroll N

@@ -1,0 +1,118 @@
+coflo 1.0
+title How streamlog makes a log that keeps growing
+query how test/streamlog generates and writes a made-up unicorn log in real time
+root ..
+entry run
+stamped 2026-12-14T23:46:55.583Z git fd6a354 dirty
+
+summary
+  `test/streamlog` writes a unicorn log that keeps growing, so `mgnt` can be tried on a log that is still being written. It makes lines ahead of time, with their own clock, and writes each one when its time comes.
+
+  - The generator boots a server (gem list, listening, workers spawned and ready), then picks events at random by weight after a pause of about `-interval`. Most events are Rails requests that end in 200.
+  - Every line has the time it will be written. `stream` sleeps until that time, then writes the line in one call, so a reader that follows the file never sees half a line.
+  - One seed gives one log, since every choice comes from a single random source. A failing request logs `Completed 500`, then the exception with its backtrace.
+
+diagram
+  flowchart TD
+      run["streamlog.run"] --> newGen["Make the generator"]
+      run --> stream["Write at the right time"]
+      stream --> boot["Boot lines"]
+      stream --> next["Next event"]
+      next --> request["A request"]
+      next --> appError["A request that fails"]
+      request --> begin["Started and Processing"]
+      request --> finish["Completed"]
+      appError --> begin
+      appError --> finish
+
+component run  streamlog.run
+  file test/streamlog/main.go
+  note Parses the flags, opens FILE for appending (or uses stdout for a dash), and stops cleanly on an interrupt.
+  lines 24  func run(args []string, stdout, stderr io.Writer) int {
+    fp eade74c8
+  lines 38-47  if err := fs.Parse(args); err != nil {
+    fp 413a579f 914bcab0 06d3d9b2 c2b7df62 7f923f79 c2b7df62 d1d7da00 e4c67dda
+    fp 7f923f79 c2b7df62
+  lines 49-62  out := stdout
+    fp c917878a 2681c9be b4047554 7df5e13a bf740e20 c2b7df62 fbb5240a 02bf184f
+    fp 2048f745 e0e1f9fa c2b7df62 ff9410f5 4a41b3d5 c2b7df62
+  lines 64-72  ctx, stop := signal.NotifyContext(context.Background(), os.…
+    fp ebe9e325 5e9a3d71 37a877c7 a14df9dd 2048f745 e0e1f9fa c2b7df62 06d3d9b2
+    fp c2b7df62
+    66 -> newGen  newGenerator(*seed, time.Now(), *workers)
+    67 -> stream  stream(ctx, g, out, *interval, *count)
+
+component stream  Write at the right time
+  file test/streamlog/main.go
+  note Waits until each line's time and writes it with one call. It stops after -lines lines or when the context is done.
+  lines 77-100  func stream(ctx context.Context, g *generator, out io.Write…
+    fp 6c7cf15a 4fffa967 f925b9b8 87f3abb7 99b91b3f 4bbf7046 79cefb99 c2b7df62
+    fp e78ee2ac 40a4571c 79cefb99 d54a570b c2b7df62 f0c3def9 d72fd683 c2b7df62
+    fp daa23a32 c2b7df62 4bbf7046 79cefb99 c2b7df62 70b1bf60 c2b7df62 c2b7df62
+    79 -> boot  g.start()
+    98 -> next  g.next(interval)
+
+component newGen  Make the generator
+  file test/streamlog/gen.go
+  note One random source from the seed, a master process id, and the weights of the events. Requests are 100 out of 124.
+  lines 36-57  func newGenerator(seed int64, start time.Time, workers int)…
+    fp d2765d03 6c692ff3 e214538f 618646ba 69152f23 56413d1a f16283a1 e0ae75be
+    fp 920ed95b 6bae9dec f1e315aa 245133f6 ef40f3dd a636c511 83c681c9 dd2df889
+    fp c2b7df62 0d7f16a0 38e261ae c2b7df62 c347a6c6 c2b7df62
+
+component boot  Boot lines
+  file test/streamlog/gen.go
+  note What a unicorn master prints when it starts: gem list, listening, master ready, workers spawned, workers ready.
+  lines 83-101  // start returns what a unicorn master prints when it boots.
+    fp 5d4e1b4b eff77b53 75eb221d a6aa5660 ce9b72c7 752f0de1 c2b7df62 6099805f
+    fp e4edcc1d 9fa65fd8 3ebfed4a 8c5d7518 e5c423d2 c2b7df62 3ebfed4a 2e46456f
+    fp c2b7df62 117e5db2 c2b7df62
+
+component next  Next event
+  file test/streamlog/gen.go
+  note Moves the clock by a pause with an exponential spread, rolls an event by weight, and returns its lines. Timeouts and restarts replace a worker with a new process id.
+  lines 103-115  // next returns the lines of the next event, after a pause …
+    fp 0d1667db 05dd4cb1 93c47b56 7fc385ba 0ed6d722 0d7f16a0 dfabfae5 69dffde2
+    fp c2b7df62 924c9c84 c2b7df62 79cefb99 c2b7df62
+    110 -> request  e.build(g), a request
+    110 -> appError  e.build(g), a failing request
+
+component request  A request
+  file test/streamlog/requests.go
+  note A route is picked by weight, and nearly always ends in the route's normal status, with the odd 304, 404, or 422.
+  lines 141-160  func (g *generator) outcome(r route) int {
+    fp 82045df2 f1792b17 30760346 c2b7df62 7776c1dc 858fe1f3 30760346 3fa168c6
+    fp 87457e02 1bdb48c9 c2b7df62 82d3648e 18146a3a 71b82212 66db89c8 f5f55f84
+    fp c2b7df62 c2b7df62 30760346 c2b7df62
+  lines 238-241  func (g *generator) request() []entry {
+    fp 93ccc215 a183f6f3 87dd3e1c c2b7df62
+    240 -> begin  g.begin(r)
+    240 -> finish  finish(g.outcome(r))
+
+component begin  Started and Processing
+  file test/streamlog/requests.go
+  note Picks a worker and a client, makes the path and its parameters, and writes the lines Rails writes when a request starts.
+  lines 175-202  // begin logs the start of a request, on a worker picked at…
+    fp c7fb83ac d923c134 a009d856 98288f32 713ce0e6 7115e7c3 e9ce4676 a0c88ef6
+    fp 241f3e92 cefb59ca 5f7c922d e4283db8 cdc6f3bf 28e24b21 c2b7df62 fd404559
+    fp 71b9cabf c2b7df62 3ad4f647 a0233de8 c8f3d8c8 83650789 e7064f0b fd404559
+    fp 2423ec83 c2b7df62 328313ea c2b7df62
+
+component finish  Completed
+  file test/streamlog/requests.go
+  note Moves the clock by the time the request took, then writes the redirect (if any) and the Completed line with its timings.
+  lines 204-235  // finish logs the end of the request, after the time it to…
+    fp 2cf8f7f1 1ebb0613 205c4d93 d18ae159 d1abbff5 34e04ed4 001a6877 cd0d58d8
+    fp c2b7df62 5b43bf3b 21358fde 45953eb6 04cddeaa 6bd8362a c2b7df62 af7f4233
+    fp c2b7df62 9f32632c bde74f03 c45c1028 85e1df14 4801b7e2 2f4d46bc e48c4b71
+    fp 8c5c5f7f 2b119407 71b82212 569fa8fc c2b7df62 c23af6fc 0b0c8802 c2b7df62
+
+component appError  A request that fails
+  file test/streamlog/requests.go
+  note Picks a failure that fits the route, writes Completed with its status, and then the exception with the backtrace as indented from lines.
+  lines 344-360  func (g *generator) appError() []entry {
+    fp bd1cd432 336557ec ca208266 951dbe23 d935fc19 c2b7df62 83c9901a de297a38
+    fp 375482dd fd2a4e44 9da4c7f5 ebc19626 f039f2c0 89f36d1d c2b7df62 117e5db2
+    fp c2b7df62
+    350 -> begin  g.begin(r)
+    352 -> finish  c.finish(f.status)

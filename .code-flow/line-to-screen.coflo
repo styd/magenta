@@ -1,0 +1,159 @@
+coflo 1.0
+title A line travels from stdin to the screen
+query how a line of input becomes a colored line on the screen
+root ..
+entry run
+stamped 2026-12-14T10:56:10.510Z git fd6a354 dirty
+
+summary
+  `mgnt` reads a log on a goroutine, picks a rule, colors each line, and either writes it out or shows it in a terminal view.
+
+  - `mgnt.Run` loads the config and the colorscheme, then takes one of two paths. The plain filter writes colored lines to stdout. The interactive view needs a terminal on stdout and a terminal to read keys from.
+  - Both paths read input in batches (`lines.Read`) and hand them to a `pipe` Driver, which holds the first lines while it picks a rule, then colors each line with the `engine`.
+  - The interactive view appends every colored line to a ring buffer, then shows it by printing it (follow) or drawing it in a pager.
+
+diagram
+  flowchart TD
+      run["mgnt.Run"] -- not a terminal --> filter["Plain filter"]
+      run -- terminal --> interactive["Interactive loop"]
+      interactive --> sources["Read the inputs"]
+      filter --> reader["lines.Read"]
+      sources --> reader
+      reader --> pipe["Pipeline and Driver"]
+      pipe --> engine["Highlighter"]
+      filter --> stdout(["Written to stdout"])
+      interactive --> view["Ring and view"]
+      view --> pager["Pager"]
+      view --> scrollback(["Printed to scrollback"])
+
+component run  mgnt.Run
+  file internal/mgnt/mgnt.go
+  note Picks the plain filter or the interactive view once the settings are loaded.
+  lines 95  func Run(env Env, args []string) int {
+    fp a8dd3285
+  lines 156-165  s, err := setup(env, over)
+    fp 95bafb55 02bf184f e65ab0f2 7f923f79 c2b7df62 380f87ff a510c531 2771221b
+    fp c2b7df62 8c9a256f
+    163 -> interactive  stdout is a terminal and a terminal can be opened
+    165 -> filter  otherwise
+
+component filter  Plain filter
+  file internal/mgnt/mgnt.go
+  note Colors each input and writes it to a buffered stdout, touching nothing else.
+  lines 269  func (s *session) plain(files []string) int {
+    fp 071d45cd
+  lines 275  for _, name := range files {
+    fp 162d0309
+  lines 288  switch code := s.filter(w, in, display); {
+    fp 9ccb076d
+  lines 307-333  func (s *session) filter(w *bufio.Writer, in io.Reader, fil…
+    fp 397eea5d 5d9e77c1 21cea381 1b704f2c 16635a24 b654b668 359ca556 809d4eef
+    fp 903490f9 64fa29b4 cd95d628 b985c641 63143b6f c2b7df62 f3ef0f63 0901367d
+    fp c2b7df62 c2b7df62 8e7233a8 9f4dd241 c44a34a2 c2b7df62 630f9372 c2b7df62
+    fp 76e35a8c 1ee27645 aa6a2187
+    333 -> reader  lines.Read(in, done)
+    333 -> pipe  pipe.Drive
+
+component interactive  Interactive loop
+  file internal/mgnt/interactive.go
+  note Opens the terminal, makes the ring, and runs one select loop over input, timers, keys, and signals.
+  lines 285-291  func (s *session) interactive(files []string, fzf string) (…
+    fp bbc04be2 2729224b 02bf184f dc9f7673 8c9a256f c2b7df62 1190e8d6
+  lines 304-306  ring := buffer.New(max(s.cfg.Buffer, pagerMinRing))
+    fp f16da279 d3960f45 fe7a25db
+  lines 348  items := readSources(s.env, files, done)
+    fp d06a1678
+    348 -> sources  readSources
+  lines 356-361  emit := func(line []byte, nl bool) {
+    fp cd95d628 18039f98 b9787f8d 2379e768 c2b7df62 c2b7df62
+  lines 369  for {
+    fp 87f3abb7
+  lines 383  case it, ok := <-itemsC:
+    fp 733f422e
+  lines 400-411  case it.start:
+    fp 58d6294e 26ba96f1 00299452 c2b7df62 a8418533 71b82212 7615cf75 0c111bf2
+    fp 7cfbb735 0f360809 c2b7df62 ec09ab28
+    404 -> pipe  one Pipeline per input
+    406 -> pipe  drv.Handle(it.batch)
+    411 -> view  v.settle()
+
+component sources  Read the inputs
+  file internal/mgnt/sources.go
+  note Reads the files one after the other, or stdin, on a goroutine, and tells the loop where each input starts.
+  lines 23-24  func readSources(env Env, files []string, done <-chan struc…
+    fp 560880fe caf58da4
+  lines 36  go func() {
+    fp 10631cf6
+  lines 38  for _, name := range files {
+    fp 162d0309
+  lines 52-59  if !send(item{start: true, filename: display}) {
+    fp f374b5d7 63143b6f c2b7df62 2abfd588 f7280ff4 63143b6f c2b7df62 c2b7df62
+    55 -> reader  lines.Read(in, done)
+
+component reader  lines.Read
+  file internal/lines/lines.go
+  note Reads on its own goroutine and sends a batch whenever the reader has nothing more buffered.
+  lines 61-66  func Read(r io.Reader, done <-chan struct{}) <-chan *Batch {
+    fp 0841b068 74975f5a 10631cf6 41eb1a17 6dbc14d4 8545e9d2
+  lines 78-90  for {
+    fp 87f3abb7 3275660c b056ab2c 4801b7e2 7e35d591 bcd64554 2f88de3d 4e006226
+    fp 04326b00 63143b6f c2b7df62 ec0f4a1d c2b7df62
+
+component pipe  Pipeline and Driver
+  file internal/pipe/pipe.go
+  note Holds the first lines while a rule is chosen, then colors every line and passes it to the emit function.
+  lines 104-113  func (p *Pipeline) Line(text []byte, nl bool, emit Emit) {
+    fp 96139074 dd1a7fde ffeb8f4c 4442701f 10dc0006 c2b7df62 63143b6f c2b7df62
+    fp b6fabbaa c2b7df62
+  lines 178-190  func (p *Pipeline) emitLine(text []byte, nl bool, emit Emit…
+    fp 5bb6915e 1a6bd3e1 a299429a 797518cc 5800a528 c2b7df62 dd07f1d5 63143b6f
+    fp c2b7df62 11f0fe83 e2ddb86e fb94624f c2b7df62
+    187 -> engine  p.h.Highlight
+  lines 266-278  func (d *Driver) Handle(b *lines.Batch) (eof bool, err erro…
+    fp 21ac3d48 46c78e7a 68337247 fee6340a c2b7df62 44c36cc6 dc04c420 2d84b788
+    fp af97fc7d 155c85dc c2b7df62 84bd86c6 c2b7df62
+  lines 290-308  func Drive(in <-chan *lines.Batch, p *Pipeline, emit Emit, …
+    fp a1d80bce 4801f29d 424eb211 87f3abb7 e78ee2ac 8bebb0ec af2e4d04 98f40e57
+    fp 0204c32d 79cefb99 c2b7df62 fae27a50 af97fc7d 0204c32d d72fd683 c2b7df62
+    fp 0da2da50 79cefb99 c2b7df62
+
+component engine  Highlighter
+  file internal/engine/engine.go
+  note Runs the context state machine and the rules of the locked rule file over one line, and wraps the painted runs in color codes.
+  lines 46-68  func (h *Highlighter) Highlight(dst, line []byte) []byte {
+    fp 7653ec16 0dd29f5b 34406889 c2b7df62 390fed0f 02e26b7b 09b768ed c2b7df62
+    fp d049dfb9 f0bcd346 4ed4f5c4 c0265812 c2b7df62 a89b0f30 3d5362bc 41a5cdfa
+    fp 6155753c c2b7df62 ad337473 ac0b3c13 c2b7df62 c193028f c2b7df62
+  lines 71  func (h *Highlighter) process(text []byte) []int32 {
+    fp 090e3d80
+  lines 96-130  for i := range ctx.Rules {
+    fp cd6e0699 030d4fe9 583426ab eee0bbba c2b7df62 8f657dde 4801b7e2 20c856d3
+    fp 1ff35f5d 19ab741d b83ca12a 4e651f64 19ab741d 3d40e394 92359f79 b710c99d
+    fp c2b7df62 c2b7df62 c2b7df62 71b82212 8d2a7c83 19ab741d d70e55b3 c2b7df62
+    fp c2b7df62 9ea83ce1 4f9cac8d c2b7df62 c2b7df62 9473bff6 cb3d2a7d b4386f74
+    fp 4f9cac8d c2b7df62 c2b7df62
+
+component view  Ring and view
+  file internal/mgnt/interactive.go
+  note Chooses between printing lines as they come and a full-screen pager.
+  lines 161-178  func (v *view) pumpFollow() {
+    fp 566a5f8f 9ed1a33f 63143b6f c2b7df62 5aef29ce 14724f48 0ed31086 c2b7df62
+    fp 87f3abb7 ca66a652 5c5eef23 63143b6f c2b7df62 cdf64ea4 f4c3729f c2b7df62
+    fp c2b7df62 c2b7df62
+  lines 202-212  func (v *view) decide(idle bool) {
+    fp 6b3baa4c d21a928a 0dad7e46 4801b7e2 55849c26 6011106b a0545d44 4924c3be
+    fp f0de02e6 c2b7df62 c2b7df62
+    207 -> pager  more than a screenful arrived at once
+  lines 237-260  func (v *view) settle() {
+    fp 51b498e7 96505948 cb1a5f4d bf140efb 4c2f15d4 ba0dd597 cd33764f c2b7df62
+    fp c2b7df62 a0182041 f0de02e6 45ad197d 34fc5c2f 34228c33 c2b7df62 4ce25bf3
+    fp 9855b51d c2b7df62 45d1630f dfa4c040 c2b7df62 c2b7df62 36aa3924 c2b7df62
+
+component pager  Pager
+  file internal/mgnt/pager.go
+  note Takes over the alternate screen at the first line, and reads only a few screens ahead of what it shows.
+  lines 70-76  func (v *view) enterPaging() {
+    fp f8dd6fda e0c49ebf 87175d60 c29c2062 1e1a6023 dfa4c040 c2b7df62
+  lines 194-207  func (v *view) wantMore() bool {
+    fp e788c85a a5d44041 b3c9422c c2b7df62 23153d1a 83249359 b3c9422c c2b7df62
+    fp cd4addfb b36f6a25 c2b7df62 d21a928a 6ea62c49 c2b7df62

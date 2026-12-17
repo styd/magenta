@@ -1,0 +1,119 @@
+coflo 1.0
+title The life of a rule file
+query how a rule file is created, checked, found, and compiled
+root ..
+entry create
+stamped 2026-12-14T10:56:10.831Z git fd6a354 dirty
+
+summary
+  A rule file is a TOML file. `magenta` writes it and checks it, and `mgnt` finds it by name and compiles it at run time. Both use the same parse, validate, and compile code.
+
+  - `magenta rule new NAME` writes a template to the user's rules directory and checks it at once. `rule edit` copies a built-in rule there first, so the edit is an override.
+  - A check parses the TOML (unknown keys are errors), validates every regex, scope, capture, and context, and requires every `sample` line to be matched by some rule. Scopes that no colorscheme styles are warnings.
+  - A user file with the same name as a built-in one wins. `mgnt` first loads only the detect patterns of every rule (flow: rule detection), then compiles the one it picks.
+
+diagram
+  flowchart TD
+      create["magenta rule new"] --> find["Find by name"]
+      create --> report["Report the check"]
+      edit["magenta rule edit"] --> find
+      edit --> report
+      report --> checkRule["Check a rule file"]
+      checkRule --> parse["Parse the TOML"]
+      checkRule --> validate["Validate"]
+      checkRule --> compile["Compile"]
+      validate --> compile
+      loader["ConfigLoader, used by mgnt"] --> find
+      loader --> parse
+      loader --> compile
+
+component create  magenta rule new
+  file internal/magentacli/manage.go
+  note Refuses a name that is not lowercase letters, digits, dash, and underscore, or that already exists. Then it writes the template and checks it.
+  lines 116-132  func (a *app) create(k kindInfo, name string) error {
+    fp 50bde1da 80356ce7 2a57342d c2b7df62 1d821a86 ba7d26e0 27a19245 c2b7df62
+    fp 2b3723ba c2b7df62 81be9ac5 02bf184f ac8791e6 c2b7df62 a841a022 e84ce05c
+    fp c2b7df62
+    120 -> find  config.Find
+    131 -> report  a.report(k, p, ...)
+
+component edit  magenta rule edit
+  file internal/magentacli/manage.go
+  note Opens the file in the editor, creating a user copy of a built-in one first, then checks it.
+  lines 143-163  func (a *app) edit(k kindInfo, name string) error {
+    fp f475e12e b12c0c7f 02bf184f 734c940d c2b7df62 479e9354 ba7d26e0 2300e904
+    fp ac8791e6 c2b7df62 e6d83b05 c2b7df62 6a0018a0 e65ebc6a c2b7df62 3029d10a
+    fp 02bf184f ac8791e6 c2b7df62 3c3768aa c2b7df62
+    144 -> find  config.Find
+    162 -> report  a.report(k, path, data)
+
+component report  Report the check
+  file internal/magentacli/manage.go
+  note Prints warnings and errors with file and line, and fails with status 1 if there are errors.
+  lines 165-179  // report checks one file and prints the outcome. It fails …
+    fp ad46fe6b a4177826 2efa49df 3c3fad7e 0964d030 c2b7df62 4b3fd324 3cfc4f1e
+    fp c2b7df62 3054a120 04fce2a7 c2b7df62 d9970bb6 79cefb99 c2b7df62
+    167 -> checkRule  k.check, which is checkRule for rules
+
+component checkRule  Check a rule file
+  file internal/magentacli/manage.go
+  note Errors stop at the first stage that finds any. Only a file that compiles is checked for scopes that no colorscheme styles.
+  lines 281-309  func (a *app) checkRule(path string, data []byte) (errs, wa…
+    fp d8a7c6b0 f7ad89cd 02bf184f 0ae40cfd c2b7df62 9b8d2b41 735c7a71 c2b7df62
+    fp 3054a120 4928486e c2b7df62 79df3db0 02bf184f 0ae40cfd c2b7df62 033eba4a
+    fp b48c64a9 590c64e4 78eea11a c52183dd 1f565ead c2b7df62 c2b7df62 5c6d93ae
+    fp 826f34de c2b7df62 c2b7df62 62557f58 c2b7df62
+    282 -> parse  rules.Parse
+    286 -> validate  f.Validate()
+    292 -> compile  f.Compile()
+
+component parse  Parse the TOML
+  file internal/rules/file.go
+  note Unknown keys and a missing name fail here, with the line of the key.
+  lines 72-86  // Parse reads the TOML of a rule file. path is only used i…
+    fp a3db00a0 dd193947 9a9a5aad 42d4b819 02bf184f 218148b1 c2b7df62 9fd166eb
+    fp cab1a804 c2b7df62 fdf96004 9b1b1c50 c2b7df62 3ea95067 c2b7df62
+
+component validate  Validate
+  file internal/rules/compile.go
+  note Reports every problem, not only the first. Sample lines are checked only when the rules compile.
+  lines 57-65  // Validate reports every problem in the file: syntax of re…
+    fp 8cb4f57f 851e2054 359c30ef 0d47b3e5 740c2aa9 1b1a4a11 c2b7df62 5aa64650
+    fp c2b7df62
+    60 -> compile  f.build()
+  lines 287-297  // checkSamples verifies that every sample line is matched …
+    fp b46e6ecc baf6842b 82915e5b f1625c48 c53c6974 33340b3c b7ea4e77 c2b7df62
+    fp c2b7df62 5aa64650 c2b7df62
+
+component compile  Compile
+  file internal/rules/compile.go
+  note Interns the scopes, compiles each regex, requires a default context, and rejects cycles of enter transitions.
+  lines 48-55  // Compile validates the file and compiles every regex.
+    fp c9b5bf2d 5d00d350 0d47b3e5 3054a120 e8e80c95 c2b7df62 2c33540c c2b7df62
+  lines 104-130  func (f *File) build() (*Compiled, []*Error) {
+    fp 3aa30b96 17e0d5c6 b0ad4aec fa64654d c2b7df62 89a73709 598055bc 82b40e1a
+    fp c16e0140 c2b7df62 da39a3ee 7089c9e5 2b22f04d 92bbbe23 60056677 c2b7df62
+    fp 38285f43 b9fd06bc fa451b26 c2b7df62 dd246df2 772a5a3c 67ae478d c16e0140
+    fp c2b7df62 1620d50c c2b7df62
+
+component find  Find by name
+  file internal/config/files.go
+  note The conventional file name is tried first. A user file with the same name as a built-in one overrides it.
+  lines 92-113  // Find returns the file called name. A user file with the …
+    fp 7348ad5e cb67a9da db111e86 d477659d 06b70760 b4b8f41b 2d7363ec ee8e4281
+    fp c2b7df62 bdce07b0 17e75205 2d7363ec 0858c6b0 3ea95067 c2b7df62 c2b7df62
+    fp e8e13488 02bf184f 4c2abe6c c2b7df62 3ea95067 c2b7df62
+
+component loader  ConfigLoader, used by mgnt
+  file internal/rules/loader.go
+  note Detectors skips files that do not parse. Load finds a file by name, parses it, and compiles it.
+  lines 54-76  func (ConfigLoader) Detectors() ([]*Detector, []error) {
+    fp a9ec8859 a70824b8 02bf184f 6b37f263 c2b7df62 d50e9203 bd6beafa 61f3904b
+    fp 89316c4f 02bf184f 5b4d9be3 eee0bbba c2b7df62 760f8e65 02bf184f 5b4d9be3
+    fp eee0bbba c2b7df62 5a439be1 a0327eaa c2b7df62 c13892b9 c2b7df62
+  lines 79-94  func (ConfigLoader) File(name string) (*File, error) {
+    fp 335fe337 958a0a02 02bf184f c6f1ced7 c2b7df62 5e138fb4 c2b7df62 da39a3ee
+    fp 41b696a7 e17b9f90 787bf78c 02bf184f c6f1ced7 c2b7df62 399c7642 c2b7df62
+    80 -> find  config.Find(config.Rules, name)
+    84 -> parse  Parse(cf.Path, cf.Data)
+    93 -> compile  f.Compile()

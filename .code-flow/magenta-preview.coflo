@@ -1,0 +1,110 @@
+coflo 1.0
+title magenta preview, a rule's sample lines in a colorscheme
+query how magenta preview colors the sample lines of rules with a colorscheme and theme
+root ..
+entry preview
+stamped 2026-12-14T23:44:34.449Z git fd6a354 dirty
+
+summary
+  `magenta preview` shows what a colorscheme does to a rule without needing a real log. It colors the `sample` lines of one rule, or of every rule, with the same pieces `mgnt` uses.
+
+  - The colorscheme and theme come from config.toml unless given. `--theme auto` is settled from the environment only, since there is no terminal to ask.
+  - Each rule is compiled, a Highlighter is made with the start codes of the colorscheme for the rule's scopes, and every sample line goes through it.
+  - Color depth comes from the environment (`NO_COLOR` and `TERM=dumb` turn it off), so the output is plain text when piped to a program that wants none.
+
+diagram
+  flowchart TD
+      preview["magenta preview"] --> background["Dark or light"]
+      preview --> find["Find the colorscheme"]
+      find --> parse["Parse for the theme"]
+      preview --> list["List the rules"]
+      preview --> starts["Start codes of the scopes"]
+      preview --> engine["Highlighter"]
+
+component preview  magenta preview
+  file internal/magentacli/commands.go
+  note Resolves the colorscheme, theme, and rule names, then prints each rule's sample lines through a Highlighter.
+  lines 103  func (a *app) previewCmd() *cobra.Command {
+    fp 367f6e34
+  lines 105  c := &cobra.Command{
+    fp 8b83250f
+  lines 113  RunE: func(_ *cobra.Command, args []string) error {
+    fp b03a4b1d
+  lines 114-138  cfg, err := config.Load()
+    fp dc9beaf8 02bf184f ac8791e6 c2b7df62 ad3a211a 35ab0f50 7ee07d45 c2b7df62
+    fp fb1f0616 74ff9315 d233bac3 c2b7df62 d25e3de6 c2b7df62 9e14079c 351103b2
+    fp c2b7df62 f2a1c726 02bf184f ac8791e6 c2b7df62 fba70ad0 02bf184f ac8791e6
+    fp c2b7df62
+    129 -> background  background.Detect(nil, ...)
+    131 -> find  config.Find(config.Colorschemes, ...)
+    135 -> parse  colorscheme.Parse
+  lines 139-150  var names []string
+    fp a75f2f8f b9fe8569 b81fc868 41a5cdfa a70824b8 02bf184f ac8791e6 c2b7df62
+    fp 9214d24b 50de120d c2b7df62 c2b7df62
+    143 -> list  config.List(config.Rules)
+  lines 151-170  depth := a.depth()
+    fp ddcb2629 96f1b30c b9fd06bc b2ab253a 02bf184f ac8791e6 c2b7df62 f7fc0b94
+    fp 02bf184f ac8791e6 c2b7df62 4f7a5bff 99297f3c b9529110 df67631b e2ec8472
+    fp f0504ba5 c2b7df62 c2b7df62 79cefb99
+    163 -> starts  cs.Starts(depth, c.Scopes)
+    166 -> engine  h.Highlight
+
+component background  Dark or light
+  file internal/background/background.go
+  note With no terminal to ask, preview uses MGNT_BACKGROUND, then COLORFGBG, then assumes dark.
+  lines 66-87  // Detect decides dark or light. In order: the MGNT_BACKGRO…
+    fp eee5b6e9 2dcbaab2 5e521254 be7ef0a2 6bdd74ef f93f1edf 68840530 28f77263
+    fp fdf1360d c2b7df62 c0004b76 84e12bb9 0623b09a 80d5e56a c2b7df62 c2b7df62
+    fp c2b7df62 af867cf4 a2f98c05 c2b7df62 60656b2a c2b7df62
+
+component find  Find the colorscheme
+  file internal/config/files.go
+  note A user file with the same name as a built-in colorscheme overrides it.
+  lines 92-113  // Find returns the file called name. A user file with the …
+    fp 7348ad5e cb67a9da db111e86 d477659d 06b70760 b4b8f41b 2d7363ec ee8e4281
+    fp c2b7df62 bdce07b0 17e75205 2d7363ec 0858c6b0 3ea95067 c2b7df62 c2b7df62
+    fp e8e13488 02bf184f 4c2abe6c c2b7df62 3ea95067 c2b7df62
+
+component parse  Parse for the theme
+  file internal/colorscheme/colorscheme.go
+  note Picks the palette of the theme, and resolves each style's colors by palette name or literal color.
+  lines 66-68  // Parse reads a colorscheme file for the given theme (dark…
+    fp 53837195 0065c0aa b4f59a61
+  lines 85-101  // A colorscheme with the palette of one theme only uses it…
+    fp f55c7750 d4b80bc8 af2e4d04 dca0888c 2257f197 756807de c2b7df62 c2b7df62
+    fp c2b7df62 d49c9be2 5b791564 e095ecbf 02bf184f 17139a10 c2b7df62 45c95b12
+    fp c2b7df62
+  lines 115-127  for scope, d := range f.Styles {
+    fp 816e5e4a cf719a26 02bf184f 98d4327d c2b7df62 67b46b86 02bf184f 98d4327d
+    fp c2b7df62 e48e5672 c2b7df62 8fefd7be c2b7df62
+
+component list  List the rules
+  file internal/config/files.go
+  note Every built-in rule, with user files replacing built-ins of the same name, sorted by name.
+  lines 115-136  // List returns every file of this kind after overrides, so…
+    fp 81c472cc 37d75da5 a44be543 1e07b520 50de7a42 02bf184f c6f1ced7 c2b7df62
+    fp 5aa5176e c2b7df62 bdce07b0 b0c17433 b3a52fd9 5aa5176e c2b7df62 b91e6d7b
+    fp 11cf8b6e 8f24f6a0 c2b7df62 156ad680 1620d50c c2b7df62
+
+component starts  Start codes of the scopes
+  file internal/colorscheme/colorscheme.go
+  note One escape sequence per scope of the rule, from the longest dotted prefix the colorscheme styles.
+  lines 192-203  // Starts precomputes the ANSI start sequence of every scop…
+    fp a0e490a2 1a2f85b6 82245c67 aabefe78 f16ab036 9c20103e 17306210 85597828
+    fp c2b7df62 c2b7df62 117e5db2 c2b7df62
+
+component engine  Highlighter
+  file internal/engine/engine.go
+  note The same Highlighter mgnt uses, so a preview shows what a log would get.
+  lines 46-68  func (h *Highlighter) Highlight(dst, line []byte) []byte {
+    fp 7653ec16 0dd29f5b 34406889 c2b7df62 390fed0f 02e26b7b 09b768ed c2b7df62
+    fp d049dfb9 f0bcd346 4ed4f5c4 c0265812 c2b7df62 a89b0f30 3d5362bc 41a5cdfa
+    fp 6155753c c2b7df62 ad337473 ac0b3c13 c2b7df62 c193028f c2b7df62
+  lines 71  func (h *Highlighter) process(text []byte) []int32 {
+    fp 090e3d80
+  lines 96-130  for i := range ctx.Rules {
+    fp cd6e0699 030d4fe9 583426ab eee0bbba c2b7df62 8f657dde 4801b7e2 20c856d3
+    fp 1ff35f5d 19ab741d b83ca12a 4e651f64 19ab741d 3d40e394 92359f79 b710c99d
+    fp c2b7df62 c2b7df62 c2b7df62 71b82212 8d2a7c83 19ab741d d70e55b3 c2b7df62
+    fp c2b7df62 9ea83ce1 4f9cac8d c2b7df62 c2b7df62 9473bff6 cb3d2a7d b4386f74
+    fp 4f9cac8d c2b7df62 c2b7df62

@@ -1,0 +1,136 @@
+coflo 1.0
+title From a key press to the pager screen
+query how a key typed in the terminal becomes a move of the pager
+root ..
+entry interactive
+stamped 2026-12-14T23:46:24.038Z git fd6a354 dirty
+
+summary
+  `mgnt` reads its input from a pipe, so the keys cannot come from stdin. It puts the controlling terminal in cbreak mode and reads keys from the terminal device on a goroutine, one byte at a time.
+
+  - Arrow keys, Home, End, and Page Up and Down arrive as escape sequences. A small parser turns the bytes into keys, and drops replies the terminal sends to questions mgnt asked.
+  - In the pager, a key moves the top line of the screen (or a setting like wrapping), and the whole screen is redrawn from the ring buffer.
+  - `q` quits and `/` starts a search (see the search flow). Both are handled in the loop, before the pager sees the key.
+
+diagram
+  flowchart TD
+      interactive["Interactive loop"] --> cbreak["Cbreak mode"]
+      interactive --> reader["Read the terminal"]
+      reader --> interactive
+      interactive --> parser["Key parser"]
+      parser --> csi["Escape sequences"]
+      interactive --> pagerKey["Pager key"]
+      pagerKey --> setTop["Move the top line"]
+      pagerKey --> redraw["Redraw the screen"]
+
+component interactive  Interactive loop
+  file internal/mgnt/interactive.go
+  note Sets up the terminal and then handles each key: the parser first, then quit and search, and the pager for the rest.
+  lines 285  func (s *session) interactive(files []string, fzf string) (…
+    fp bbc04be2
+  lines 292-295  if err := term.Cbreak(); err != nil {
+    fp 8e4f2ef5 20bf5179 8c9a256f c2b7df62
+    292 -> cbreak  term.Cbreak()
+  lines 351  v.keys = term.StartKeys()
+    fp 418eaafb
+    351 -> reader  term.StartKeys()
+  lines 369  for {
+    fp 87f3abb7
+  lines 382  select {
+    fp e78ee2ac
+  lines 426-437  case b, ok := <-v.keys:
+    fp d0fd5270 af2e4d04 fabf7174 4f9cac8d c2b7df62 f6a29872 67ffc265 4f9cac8d
+    fp c2b7df62 4801b7e2 faf660a4 1f4f9c98
+    431 -> parser  v.kp.feed(b)
+  lines 461-464  case v.mode == paging && !v.searching:
+    fp 711cedb8 5013eab8 36aa3924 c2b7df62
+    462 -> pagerKey  v.pagerKey(k)
+
+component cbreak  Cbreak mode
+  file internal/tty/tty_unix.go
+  note Turns off line editing and echo, and makes a read return after one byte. Ctrl-C and output processing stay on.
+  lines 51-70  // Cbreak implements Terminal.
+    fp 07ddb8c6 a5ae48cb 3dae4668 93468710 a94dc1f2 02bf184f d72fd683 c2b7df62
+    fp fc42c254 1d5dd112 c2b7df62 45d432ee edfa8a9b 60744dcb 55bc15e9 d72fd683
+    fp c2b7df62 72d18cba 79cefb99 c2b7df62
+
+component reader  Read the terminal
+  file internal/tty/tty_unix.go
+  note A goroutine waits on the terminal and on a wake-up pipe, and sends each byte on a channel. A byte nobody is ready to take is dropped.
+  lines 132-144  // StartKeys implements Terminal.
+    fp 4c85b685 071224c9 3dae4668 93468710 db543ec0 420aab98 5ad8fcd4 117e5db2
+    fp c2b7df62 def841d0 45a92ce1 117e5db2 c2b7df62
+  lines 146-183  func (d *Dev) readKeys(out chan<- byte, exited chan<- struc…
+    fp 4eef776a 82f853c8 41eb1a17 d3bc8677 87f3abb7 5327dfcb dbb76a18 bf76d523
+    fp 970ec9fa b03aab97 eee0bbba c2b7df62 63143b6f c2b7df62 cc185129 b9ab737d
+    fp 63143b6f c2b7df62 fe63dc60 112800f7 02bf184f 5efcfd9f eee0bbba c2b7df62
+    fp 63143b6f c2b7df62 7272fd26 63143b6f c2b7df62 baf45ce2 e78ee2ac 77f19635
+    fp 5d719827 c2b7df62 c2b7df62 c2b7df62 c2b7df62 c2b7df62
+
+component parser  Key parser
+  file internal/mgnt/keys.go
+  note A lone Esc is dropped and the byte after it is the key. A reply to a terminal question (OSC) is swallowed, not a key.
+  lines 23-26  type keyParser struct {
+    fp a520c347 fbdda6f4 4facb907 c2b7df62
+  lines 28-78  // feed adds one byte and returns the key it completes, if …
+    fp 0287d79d 660bca54 2076b33a a44871e4 a6ac2512 90655035 01256a5a 9b4f665a
+    fp 395b550c 9ed0b8a7 9b4f665a f762f899 3b1168e1 9b4f665a 479ebab3 87068a93
+    fp c2b7df62 4d22b89f 02c2a367 acfdc4b2 3a415103 4d22b89f 23b0528f c2b7df62
+    fp 1c824d12 9b4f665a 4178deec 4d22b89f a3038bda ce59df5f a6ac2512 0c5ba9f9
+    fp 4d22b89f 479ebab3 414d372b c2b7df62 9b4f665a eb21e199 7623f45d 4d22b89f
+    fp 41a5cdfa cf2414f2 c2b7df62 9b4f665a c2b7df62 2fa0ef14 8524354e 9b4f665a
+    fp c2b7df62 02c2a367 c2b7df62
+    50 -> csi  csiKey(b, p.params)
+    56 -> csi  csiKey(b, nil)
+
+component csi  Escape sequences
+  file internal/mgnt/keys.go
+  note Letters A to D, H, and F, and tilde sequences with a number, name the arrows, Home, End, and the page keys. Others are not used.
+  lines 80-109  // csiKey names the key of an ESC [ params final sequence (…
+    fp 0202ba5f 85e0d0e9 fe603516 eee40bc7 439d337b ecc7a52d d86d1e9b c4e6ee10
+    fp 141a5fdc fce12599 1b818d98 5858b8ce 2ebdc937 72ddf30d 436d1600 6998108b
+    fp 561307b5 1b8be848 2a9adbfb 72ddf30d f35f5444 6998108b 10de9949 7b7979b3
+    fp b76a8230 5d8f0e88 c2b7df62 c2b7df62 e6603457 c2b7df62
+
+component pagerKey  Pager key
+  file internal/mgnt/pager.go
+  note One switch on the key. Most cases move the top line and fall through to a redraw.
+  lines 452-466  func (v *view) pagerKey(k key) {
+    fp 6252e1af 1b5858b1 3c9e95d1 9cf75a1e 15e9fdfa dfa4c040 63143b6f c2b7df62
+    fp c2b7df62 3b2fdf22 c7183c64 c2b7df62 dfe7bf0d 4946123f c2b7df62
+  lines 469-480  line := func(n int) {
+    fp 41675233 3a84bb46 b5d555a5 d4174606 d43f58a4 41a5cdfa e7476169 c2b7df62
+    fp 41a5cdfa 3e475a37 c2b7df62 c2b7df62
+    478 -> setTop  v.setTop(...)
+  lines 482-494  switch k {
+    fp 3c60a7c9 e37f6b48 c65989f3 1213d2e4 21d46d80 62337c50 5ae9dcfe 9855b51d
+    fp 41a5cdfa 0c395b2c c2b7df62 bcb1f71a 1536b011
+    494 -> setTop  v.setTop(v.pageUpTop())
+  lines 499-508  case 'g', '<', keyHome:
+    fp 83e294e0 e7476169 679b5b74 a5d44041 9855b51d 41a5cdfa c8489d06 7cfcce6c
+    fp add09352 c2b7df62
+  lines 540-546  case 'n', 'N':
+    fp f2509047 162f14b7 71b82212 63143b6f c2b7df62 dfa4c040 c2b7df62
+    545 -> redraw  v.redraw()
+
+component setTop  Move the top line
+  file internal/mgnt/pager.go
+  note The top line stays inside the ring and never goes past the point where the last line is at the bottom.
+  lines 131-164  // maxTop is the highest top line that still fills the scre…
+    fp 91d9c02d 31126108 4d4af490 b6c3d731 26c13f36 e2aff558 06d3d9b2 c2b7df62
+    fp f512743e 2c17bb67 9bd6c0b8 6e94f303 ac8d08de b3e3a0cb 4f9cac8d c2b7df62
+    fp b328405b 284af032 c2b7df62 a8ccebdc c2b7df62 da39a3ee 56b9d5a7 d28a388f
+    fp 6a388f66 87175d60 af3bd205 7384b9c5 c2b7df62 dfae45eb 6ac17722 c2b7df62
+    fp 342b6c52 c2b7df62
+
+component redraw  Redraw the screen
+  file internal/mgnt/pager.go
+  note Clamps the top line to the ring, fits the lines that fit on the screen, and writes them (wrapped or cut) with the footer.
+  lines 210-224  func (v *view) redraw() {
+    fp 7e46c46c 34830aa3 26c13f36 e2aff558 c78620e3 41a5cdfa c331ab91 c29c2062
+    fp c2b7df62 e5f2da10 fcb4c81b c2b7df62 c2b7df62 3e24b167 94794ae8
+  lines 234-262  v.write("\x1b[H\x1b[J")
+    fp 37d4cedf 414fd7d4 a8d1de2e e05b8ca4 f7fb64c2 41a5cdfa 82409e0d c2b7df62
+    fp a5bd194a 1e5a1e20 c19da1b2 807a3732 41a5cdfa cdc1ed3f c2b7df62 c2b7df62
+    fp c29bcc51 3f844798 c2b7df62 c2b7df62 182f5b4f 04fb049e f6487e95 9106efd2
+    fp cbc67b06 d1307f0c 070c601d c2b7df62 c2b7df62

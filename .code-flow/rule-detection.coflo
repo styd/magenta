@@ -1,0 +1,148 @@
+coflo 1.0
+title How mgnt chooses the rule for a log
+query how mgnt detects which rule file fits a log, locks on, and switches later
+root ..
+entry sample
+stamped 2026-12-17T02:37:28.307Z git fd6a354 dirty
+
+summary
+  `mgnt` does not know the kind of log up front. It holds the first lines, scores every rule's `detect` patterns against them, and locks on to the best rule, or to `generic` when nothing scores high enough.
+
+  - Lines are held until 10 are pending, the 50 ms sampling window runs out, or the input ends.
+  - A rule's score is the number of sampled lines one of its patterns matches, plus a bonus of 10 when the file name matches its `filenames` glob. It needs 2 (1 when fewer than 4 lines were seen).
+  - After locking on, 100 lines in a row that the rule does not recognize make `mgnt` score the most recent lines again. It switches only to a non-generic rule that matches at least 4/5 of them.
+
+diagram
+  flowchart TD
+      sample["Hold the first lines"] --> decide["Decide"]
+      timer["50 ms timer"] --> sample
+      decide --> detectors["Load the detectors"]
+      decide --> choose["Score the rules"]
+      choose --> pick{"Does a rule reach the threshold?"}
+      pick -- yes --> lockOn["Lock on to the rule"]
+      pick -- no --> lockOn
+      lockOn --> load["Load the rule file"]
+      lockOn --> watch["Watch the lines"]
+      watch -- 100 unmatched lines --> choose
+      watch -- a clear winner --> lockOn
+      builtinNames["List of built-in rules"] --> cargoRule["cargo-test rule file"]
+      cargoRule --> detectors
+      cargoRule --> load
+      logFixture["Cargo test log"] --> choose
+
+component sample  Hold the first lines
+  file internal/pipe/pipe.go
+  note Lines are copied and held back until the rule is decided, then replayed in order.
+  lines 104-113  func (p *Pipeline) Line(text []byte, nl bool, emit Emit) {
+    fp 96139074 dd1a7fde ffeb8f4c 4442701f 10dc0006 c2b7df62 63143b6f c2b7df62
+    fp b6fabbaa c2b7df62
+    108 -> decide  10 lines are pending
+  lines 117-121  func (p *Pipeline) EndBatch(late bool, emit Emit) {
+    fp e76d9720 e22fd632 10dc0006 c2b7df62 c2b7df62
+    119 -> decide  the sampling window has run out
+  lines 124-128  func (p *Pipeline) Timeout(emit Emit) {
+    fp 7a6a17ae 6702d7c2 10dc0006 c2b7df62 c2b7df62
+    126 -> decide  Timeout
+  lines 131-135  func (p *Pipeline) Finish(emit Emit) {
+    fp f5bc1426 dd1a7fde 10dc0006 c2b7df62 c2b7df62
+    133 -> decide  the input ended
+
+component timer  50 ms timer
+  file internal/pipe/pipe.go
+  note The Driver starts a timer of detect.SampleWait so that a log that trickles in, like tail -f, is not held back.
+  lines 241-247  func NewDriver(p *Pipeline, emit Emit) *Driver {
+    fp 110ba7a4 d71550ed 8b7b4ef9 826acbe0 c2b7df62 78f54fc1 c2b7df62
+  lines 259-262  func (d *Driver) Tick() {
+    fp 9ba86427 de9c2fd9 d4eb4de3 c2b7df62
+    261 -> sample  d.p.Timeout(d.emit)
+
+component decide  Decide
+  file internal/pipe/pipe.go
+  note Strips the held lines of color codes, scores them, locks on, and replays them through the chosen rule.
+  lines 137-150  func (p *Pipeline) decide(emit Emit) {
+    fp 806655af a14ac6ef 0d6e8e3d fb39e61d c2b7df62 15b3dbfe 5127a4f5 b96fd0e9
+    fp 75812d30 679ae42a 35445776 e68fd077 c2b7df62 c2b7df62
+    142 -> detectors  p.detectors()
+    142 -> choose  detect.Choose
+    143 -> lockOn  the picked rule name
+
+component detectors  Load the detectors
+  file internal/rules/loader.go
+  note Every built-in and user rule file that parses becomes a Detector. Files with problems are skipped and reported as warnings.
+  lines 54-76  func (ConfigLoader) Detectors() ([]*Detector, []error) {
+    fp a9ec8859 a70824b8 02bf184f 6b37f263 c2b7df62 d50e9203 bd6beafa 61f3904b
+    fp 89316c4f 02bf184f 5b4d9be3 eee0bbba c2b7df62 760f8e65 02bf184f 5b4d9be3
+    fp eee0bbba c2b7df62 5a439be1 a0327eaa c2b7df62 c13892b9 c2b7df62
+
+component choose  Score the rules
+  file internal/detect/detect.go
+  note One pure function shared by mgnt and magenta detect, so they always agree.
+  lines 55-60  func Threshold(sampled int) int {
+    fp e7eb4c17 c82b89d0 e0e1f9fa c2b7df62 7f923f79 c2b7df62
+  lines 65-82  func Choose(dets []*rules.Detector, lines [][]byte, filenam…
+    fp aefcba1e ae465955 cb55bc6a 5e843721 7c38eea3 414fd7d4 61bb4a7d 8f657dde
+    fp 163f47e1 5a500108 4e6f5352 19ab741d c2b7df62 c2b7df62 e30802c6 cffb84bb
+    fp c2b7df62 c2b7df62
+  lines 88-109  if filename != "" {
+    fp f5a3c445 dc1ad2be c17cdda9 c2b7df62 c2b7df62 44e5d1af 7c596164 c2b7df62
+    fp 229d9650 dcfe6aef 9f357e0f 3325d7e7 c2b7df62 6b64fdd1 6b5635cf c2b7df62
+    fp dd4bb2ab 903490f9 28582aac c6e50ee5 c2b7df62 1e870411
+
+component lockOn  Lock on to the rule
+  file internal/pipe/pipe.go
+  note Compiles the picked rule, falls back to generic if it fails, and starts a Highlighter with the colors for its scopes.
+  lines 152-176  func (p *Pipeline) lockOn(name string) {
+    fp 213afe0c b85c1827 02bf184f 4e80fcf3 346a5229 a53d8536 4eb98f49 c2b7df62
+    fp 02bf184f 4e80fcf3 a21021a8 1224046b 63143b6f c2b7df62 c2b7df62 26c96392
+    fp 9f61ebd1 92463701 59ff92ea 84f3bcc0 c2b7df62 c2b7df62 fe4842b5 2aef2015
+    fp c2b7df62
+    153 -> load  Loader.Load(name)
+
+component load  Load the rule file
+  file internal/rules/loader.go
+  note Finds the file by name (a user file wins over a built-in one), parses it, and compiles every regex.
+  lines 79-94  func (ConfigLoader) File(name string) (*File, error) {
+    fp 335fe337 958a0a02 02bf184f c6f1ced7 c2b7df62 5e138fb4 c2b7df62 da39a3ee
+    fp 41b696a7 e17b9f90 787bf78c 02bf184f c6f1ced7 c2b7df62 399c7642 c2b7df62
+
+component watch  Watch the lines
+  file internal/pipe/pipe.go
+  note Counts consecutive lines that the locked rule's detect patterns do not match, and looks again after detect.RedetectAfter of them.
+  lines 196-219  func (p *Pipeline) watch(text []byte) {
+    fp 0e488e13 3df68c39 809fee2f a9a80166 fc73c06f 4df98f25 63143b6f c2b7df62
+    fp 10f38030 5089c26e 63143b6f c2b7df62 4df98f25 4c35b7c4 544bc46d c9ea9bec
+    fp f518b9b4 c2b7df62 7b21110a e308d374 ad734337 5127a4f5 c2b7df62 c2b7df62
+    214 -> choose  detect.Choose on the recent lines
+    217 -> lockOn  switch to the better rule
+
+component cargoRule  cargo-test rule file
+  file rules/cargo-test.toml
+  note A built-in rule is only data. Its detect patterns are scored like any other rule's, so cargo test and cargo nextest are found by their compile lines and test lines alike.
+  lines 2  name = "cargo-test"
+    fp a5a80a1e
+    2 -> load  the name that Find looks a rule up by
+  lines 3-12  detect = [
+    fp 6b9eeac8 f71dbbfa 457f0696 9206f7ad a0c2dbe7 86211e1f dd824e0f f8fd8c0b
+    fp f20e1ad7 4ff447b8
+    3 -> detectors  the detect patterns
+  lines 13  filenames = ["cargo-test*.log", "cargo-test*.txt", "nextest…
+    fp 0891fe63
+
+component logFixture  Cargo test log
+  file testdata/cargo-test/in.log
+  note The first 10 lines of a real cargo test run are all compile noise, which the compiler rule also knows. Detection has to pick cargo-test from them.
+  lines 1-10  Compiling demo v0.1.0 (/home/dev/demo)
+    fp a289d4f9 8102f549 f8469833 3eb41622 ca2fd4fb c22040f3 3eb41622 8bc59679
+    fp da39a3ee c17950ed
+    1 -> choose  the first ten lines are scored
+
+component builtinNames  List of built-in rules
+  file internal/rules/rules_test.go
+  note The test that pins the names of the built-in rules, so a rule file cannot be added or lost by accident.
+  lines 39  func TestExpectedBuiltins(t *testing.T) {
+    fp 0e4ce022
+  lines 40  want := "cargo-test,compiler,cron,curl-verbose,docker-build…
+    fp 31ac4c75
+    40 -> cargoRule  names cargo-test
+  lines 41-44  if got := strings.Join(config.BuiltinNames(config.Rules), "…
+    fp f9873526 f8a8c30d c2b7df62 c2b7df62

@@ -1,0 +1,143 @@
+coflo 1.0
+title magenta doctor, what it reports and how
+query what magenta doctor checks and where each line of its report comes from
+root ..
+entry doctor
+stamped 2026-12-14T23:44:57.133Z git fd6a354 dirty
+
+summary
+  `magenta doctor` prints one report of everything that decides how `mgnt` will behave on this machine. Each row comes from the same code `mgnt` uses, so the report cannot disagree with the program.
+
+  - It reads config.toml, the colorscheme for the configured theme, every rule file, and the color depth from the environment. A problem in any of them is a row that starts with PROBLEM, not an exit.
+  - It runs `fzf --version` and says which preview features that version has and what falls back.
+  - It times `mgnt.Startup`, which does what `mgnt` does before the first line, against a budget of about 10 ms.
+
+diagram
+  flowchart TD
+      doctor["magenta doctor"] --> load["Load config.toml"]
+      doctor --> background["Dark or light"]
+      doctor --> parse["Parse the colorscheme"]
+      doctor --> list["List the rules"]
+      doctor --> detectors["Load the detectors"]
+      doctor --> depth["Color depth"]
+      doctor --> fzf["fzf"]
+      fzf --> describe["What this fzf supports"]
+      doctor --> startup["Time the start-up"]
+      startup --> detectors
+
+component doctor  magenta doctor
+  file internal/magentacli/commands.go
+  note Prints a row at a time, each from the code mgnt itself uses, and never stops at a problem.
+  lines 285  func (a *app) doctorCmd() *cobra.Command {
+    fp 8777daa4
+  lines 286  return &cobra.Command{
+    fp 9c7f9f84
+  lines 290  RunE: func(*cobra.Command, []string) error {
+    fp ba284ee1
+  lines 298-313  row("version", cli.VersionString("magenta"))
+    fp e7b0ecde 0c974939 60a0b890 61e00736 d767c0ae c2b7df62 b1f0d9d0 dc9beaf8
+    fp 02bf184f 1112eaba 186717c9 d6ce0d2b d8c50009 41a5cdfa 8bf9494e c2b7df62
+    305 -> load  config.Load()
+  lines 320-333  shown, theme := cfg.Theme, cfg.Theme
+    fp 48744e86 9e14079c 27cbe7fa febab90e 7073a7d3 c2b7df62 c4ab4acc 1144da2f
+    fp 5613b88e 30ec4414 5613b88e 41a5cdfa 2c70e350 c2b7df62
+    322 -> background  background.Detect(nil, ...)
+    329 -> parse  colorscheme.Parse
+  lines 334-350  files, err := config.List(config.Rules)
+    fp a70824b8 02bf184f ac8791e6 c2b7df62 67c37c21 9214d24b ffdaa86d 0c2c6f8f
+    fp 8b5181d9 c2b7df62 f345cad1 c2b7df62 d61f60bf fb3ca1c2 6525f4f4 d12a04d6
+    fp c2b7df62
+    334 -> list  config.List(config.Rules)
+    347 -> detectors  Detectors()
+  lines 351-353  d := a.depth()
+    fp 9eadb6c6 b278d363 1f749175
+    351 -> depth  a.depth()
+    353 -> fzf  a.doctorFzf(row, cfg)
+  lines 355-363  t0 := time.Now()
+    fp 58d46fdc aae2d828 0c35fd26 67c1b620 4c588ad5 41a5cdfa a69e5975 c2b7df62
+    fp 79cefb99
+    356 -> startup  mgnt.Startup("generic")
+
+component load  Load config.toml
+  file internal/config/config.go
+  note A missing file gives the defaults, and a problem gives the defaults with an error that names the file and line.
+  lines 120-124  func LoadFile(path string) (Config, error) {
+    fp 24d2cce7 ad210103 3029d10a 394f5a0b 2c33540c
+  lines 129-158  md, err := toml.Decode(string(data), &c)
+    fp 1cb17f3a 02bf184f c49b496e 871bfe7e c2b7df62 b11c5bef c2b7df62 9fd166eb
+    fp 32781922 c2b7df62 8ac6bf08 fdc2b831 97c9265a 9efb5328 3528ba35 39a4f35d
+    fp c2b7df62 8f2372e7 c4b8ec35 f6baf4e2 93ef62fc 3a45b300 c2b7df62 333550be
+    fp c2b7df62 3c914f6e b11c5bef c2b7df62 2c33540c c2b7df62
+
+component background  Dark or light
+  file internal/background/background.go
+  note Doctor cannot ask the terminal, so it says where its answer came from and that mgnt also asks the terminal.
+  lines 66-87  // Detect decides dark or light. In order: the MGNT_BACKGRO…
+    fp eee5b6e9 2dcbaab2 5e521254 be7ef0a2 6bdd74ef f93f1edf 68840530 28f77263
+    fp fdf1360d c2b7df62 c0004b76 84e12bb9 0623b09a 80d5e56a c2b7df62 c2b7df62
+    fp c2b7df62 af867cf4 a2f98c05 c2b7df62 60656b2a c2b7df62
+
+component parse  Parse the colorscheme
+  file internal/colorscheme/colorscheme.go
+  note A palette for the theme, and a style for each scope. A bad color is reported with its line.
+  lines 66-68  // Parse reads a colorscheme file for the given theme (dark…
+    fp 53837195 0065c0aa b4f59a61
+  lines 85-101  // A colorscheme with the palette of one theme only uses it…
+    fp f55c7750 d4b80bc8 af2e4d04 dca0888c 2257f197 756807de c2b7df62 c2b7df62
+    fp c2b7df62 d49c9be2 5b791564 e095ecbf 02bf184f 17139a10 c2b7df62 45c95b12
+    fp c2b7df62
+  lines 115-127  for scope, d := range f.Styles {
+    fp 816e5e4a cf719a26 02bf184f 98d4327d c2b7df62 67b46b86 02bf184f 98d4327d
+    fp c2b7df62 e48e5672 c2b7df62 8fefd7be c2b7df62
+
+component list  List the rules
+  file internal/config/files.go
+  note The rules after overrides, so each row says whether it is built-in or a user file.
+  lines 115-136  // List returns every file of this kind after overrides, so…
+    fp 81c472cc 37d75da5 a44be543 1e07b520 50de7a42 02bf184f c6f1ced7 c2b7df62
+    fp 5aa5176e c2b7df62 bdce07b0 b0c17433 b3a52fd9 5aa5176e c2b7df62 b91e6d7b
+    fp 11cf8b6e 8f24f6a0 c2b7df62 156ad680 1620d50c c2b7df62
+
+component detectors  Load the detectors
+  file internal/rules/loader.go
+  note A rule file that does not parse is skipped here, so doctor reports each as a PROBLEM row.
+  lines 54-76  func (ConfigLoader) Detectors() ([]*Detector, []error) {
+    fp a9ec8859 a70824b8 02bf184f 6b37f263 c2b7df62 d50e9203 bd6beafa 61f3904b
+    fp 89316c4f 02bf184f 5b4d9be3 eee0bbba c2b7df62 760f8e65 02bf184f 5b4d9be3
+    fp eee0bbba c2b7df62 5a439be1 a0327eaa c2b7df62 c13892b9 c2b7df62
+
+component depth  Color depth
+  file internal/render/color.go
+  note NO_COLOR and TERM=dumb turn color off. COLORTERM and TERM decide between true color, 256 colors, and 16.
+  lines 35-51  // DetectDepth decides the color depth from the environment…
+    fp 04413c82 8bf94c92 1370571b 78f3d83a 8a156065 13d34f48 6b056bb6 c2b7df62
+    fp 2c769fc1 c29236a8 7f3995fa c2b7df62 a8d0b8a2 debf91c4 c2b7df62 e66abc72
+    fp c2b7df62
+
+component fzf  fzf
+  file internal/magentacli/commands.go
+  note Finds fzf on PATH and runs fzf --version. A missing fzf means mgnt only colors.
+  lines 368-386  func (a *app) doctorFzf(row func(k, v string, more ...strin…
+    fp 65258bb4 5cc4adc5 02bf184f 0f781cc4 63143b6f c2b7df62 b1a34d86 02bf184f
+    fp c59c78b6 63143b6f c2b7df62 7a8a0c33 18699a85 716256e6 00216b0c ae4f70b1
+    fp 7f705e1b c2b7df62 c2b7df62
+    381 -> describe  search.Describe(v, known, cfg)
+
+component describe  What this fzf supports
+  file internal/search/fzfversion.go
+  note For each preview feature, whether this fzf version has it, then the fallback the plan uses when it does not.
+  lines 279-314  // Describe lists, for `magenta doctor`, what an fzf versio…
+    fp ff0e19f1 2f22a639 14aca672 735fdd19 f044ca12 c2b7df62 0445bfe8 71f2c6e8
+    fp a03befc6 c2b7df62 e1096a67 c2b7df62 b3764bf0 e3ad3f2a ead0649f c99bcb30
+    fp 3d270a4b 022bb42d 2949f81f c2b7df62 33032556 4b153687 c2b7df62 80f4f59f
+    fp 4801b7e2 dcdc8914 3d55be37 769906e9 4109ee64 71b82212 eae016d8 448b4512
+    fp c2b7df62 c2b7df62 117e5db2 c2b7df62
+
+component startup  Time the start-up
+  file internal/mgnt/mgnt.go
+  note Loads the config and colorscheme, compiles every detect regex, and fully compiles one rule, as mgnt does before the first line.
+  lines 351-367  func Startup(ruleName string) error {
+    fp c200022b dc9beaf8 02bf184f d72fd683 c2b7df62 7c4af10c 60d572c2 cbb56f41
+    fp 72cd4cfc c2b7df62 d003c754 02bf184f d72fd683 c2b7df62 0d0aee61 79cefb99
+    fp c2b7df62
+    358 -> detectors  l.Detectors()

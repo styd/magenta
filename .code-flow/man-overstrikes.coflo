@@ -1,0 +1,92 @@
+coflo 1.0
+title How a man page piped into mgnt is read as plain text
+query how bold and underline overstrikes in piped man output are resolved before detection and rules
+root ..
+entry decide
+stamped 2026-12-14T23:45:32.770Z git fd6a354 dirty
+
+summary
+  Piped man output marks bold and underline with overstrikes: a letter, a backspace, and the same letter again is bold, and an underscore, a backspace, and a letter is underlined. The rules and the detector are written for plain text, so every place that reads a line resolves the overstrikes first.
+
+  - Detection looks at the held lines after `render.Plain`, so the `NAME` heading matches the `man` rule even when its letters are overstruck.
+  - The Highlighter resolves a line before its rules run, but only when the line holds an escape or a backspace. Removing the color codes from the output gives back the plain text, not the overstruck bytes.
+  - Only real overstrikes are resolved. Any other backspace is kept, and colors already in the input are removed as well, unless `ansi = "keep"`.
+
+diagram
+  flowchart TD
+      decide["Detection holds the first lines"] --> plain["Plain: resolve the overstrikes"]
+      plain --> sgr["Skip color codes"]
+      emitLine["Each line after the rule is chosen"] --> highlight["Highlighter"]
+      highlight --> needsPlain["Does the line need it?"]
+      highlight --> plain
+      highlight --> manRule["The man rule"]
+      emitLine --> plain
+      watch["Watching for a change of log"] --> plain
+      decide --> manRule
+
+component decide  Detection holds the first lines
+  file internal/pipe/pipe.go
+  note The held lines are made plain before they are scored, so the heading words of a man page match the man rule's detect patterns.
+  lines 137-150  func (p *Pipeline) decide(emit Emit) {
+    fp 806655af a14ac6ef 0d6e8e3d fb39e61d c2b7df62 15b3dbfe 5127a4f5 b96fd0e9
+    fp 75812d30 679ae42a 35445776 e68fd077 c2b7df62 c2b7df62
+    140 -> plain  render.Plain(nil, l.text)
+
+component plain  Plain: resolve the overstrikes
+  file internal/render/strip.go
+  note Drops color codes, and turns X backspace X into X and underscore backspace X into X. Any other backspace stays.
+  lines 24-54  // Plain appends src to dst with SGR sequences removed and …
+    fp 5df01646 367f7e61 28a33a62 e890ab71 b7835c5e 71e68a6f 38aed736 32138dff
+    fp eee0bbba c2b7df62 f8db74c0 f96c1b19 e2ed6b53 5eb47504 7f6ac45d af4725c9
+    fp 31d707f1 4f9cac8d f6d25276 fbb6b0bd 37c160f9 7b72d676 41a5cdfa 4f9cac8d
+    fp c2b7df62 b43e326e c2b7df62 a312d7b7 c2b7df62 c193028f c2b7df62
+    30 -> sgr  sgrLen(src[i:])
+
+component sgr  Skip color codes
+  file internal/render/strip.go
+  note Only SGR sequences (escape, bracket, digits, semicolons or colons, then m) count as color codes. Other escapes are kept as bytes.
+  lines 56-71  // sgrLen returns the length of the SGR sequence at the sta…
+    fp 985b455e 1f8b77be 0fb82ff9 06d3d9b2 c2b7df62 26652ac9 cd68cfea c712a340
+    fp d2b73700 a2990879 71b82212 06d3d9b2 c2b7df62 c2b7df62 06d3d9b2 c2b7df62
+
+component emitLine  Each line after the rule is chosen
+  file internal/pipe/pipe.go
+  note With no rule to apply (no color, or ansi = keep) the line is made plain when the input is not kept. Otherwise it goes to the Highlighter.
+  lines 178-190  func (p *Pipeline) emitLine(text []byte, nl bool, emit Emit…
+    fp 5bb6915e 1a6bd3e1 a299429a 797518cc 5800a528 c2b7df62 dd07f1d5 63143b6f
+    fp c2b7df62 11f0fe83 e2ddb86e fb94624f c2b7df62
+    181 -> plain  render.Plain(p.scratch[:0], text)
+    187 -> highlight  p.h.Highlight
+
+component highlight  Highlighter
+  file internal/engine/engine.go
+  note A line with an escape or a backspace is resolved into a scratch buffer, and the rules run on that text.
+  lines 46-68  func (h *Highlighter) Highlight(dst, line []byte) []byte {
+    fp 7653ec16 0dd29f5b 34406889 c2b7df62 390fed0f 02e26b7b 09b768ed c2b7df62
+    fp d049dfb9 f0bcd346 4ed4f5c4 c0265812 c2b7df62 a89b0f30 3d5362bc 41a5cdfa
+    fp 6155753c c2b7df62 ad337473 ac0b3c13 c2b7df62 c193028f c2b7df62
+    55 -> needsPlain  render.NeedsPlain(line)
+    56 -> plain  render.Plain(h.clean[:0], line)
+
+component needsPlain  Does the line need it?
+  file internal/render/strip.go
+  note A quick test for an escape or a backspace, so ordinary lines are never copied.
+  lines 19-22  // NeedsPlain reports whether Plain could change b: it hold…
+    fp 4f4e25bb af07347f 6c971d0b c2b7df62
+
+component watch  Watching for a change of log
+  file internal/pipe/pipe.go
+  note The recent lines kept for re-detection are plain too, so a man page that starts later is still recognized.
+  lines 196-199  func (p *Pipeline) watch(text []byte) {
+    fp 0e488e13 3df68c39 809fee2f a9a80166
+    198 -> plain  render.Plain(p.recent[i][:0], text)
+
+component manRule  The man rule
+  file rules/man.toml
+  note Its detect patterns and headings are written for plain text: the page header, capitals at the left margin, and indented subsections.
+  lines 5-8  detect = [
+    fp 6b9eeac8 3aeda22d 1a326a7f 4ff447b8
+  lines 23-27  # The page header and footer.
+    fp 2001612a a658ab8f 83fa61cb 062c8c8e f3f174c8
+  lines 29-33  # Section headings, all capitals at the left margin.
+    fp 2f2147be a658ab8f ef13a757 3e566a65 f3f174c8

@@ -1,0 +1,118 @@
+coflo 1.0
+title From the theme to the color codes
+query how the theme, the colorscheme, and the color depth become the escape codes mgnt writes
+root ..
+entry setup
+stamped 2026-12-14T10:59:30.079Z git fd6a354 dirty
+
+summary
+  The colors in the output come from three choices that are made apart: the color depth the terminal supports, the theme (dark or light), and the colorscheme that styles the scopes of a rule.
+
+  - The depth comes from the environment only. `NO_COLOR` or `TERM=dumb` turns color off, `COLORTERM` or a `direct` terminal gives true color, `256color` gives the 256 palette, and anything else gives 16 colors.
+  - With `theme = auto`, the theme is `MGNT_BACKGROUND`, then the terminal's own answer (only in the interactive view), then `COLORFGBG`, then dark.
+  - When the pipeline locks on to a rule, every scope of the rule is resolved to a style (the longest dotted prefix wins) and turned into an escape sequence for the depth. The engine then only copies strings.
+
+diagram
+  flowchart TD
+      setup["Load the settings"] --> depth["Color depth"]
+      setup --> loadScheme["Load the colorscheme"]
+      interactiveTheme["Ask the terminal"] --> loadScheme
+      loadScheme --> background["Dark or light"]
+      loadScheme --> parse["Parse for the theme"]
+      parse --> lockOn["A rule is locked on"]
+      depth --> lockOn
+      lockOn --> starts["Start code for each scope"]
+      starts --> sgr["Escape code for the depth"]
+
+component setup  Load the settings
+  file internal/mgnt/mgnt.go
+  note Loads config.toml, applies the options of this run, and then decides the depth and the colorscheme.
+  lines 186-188  func setup(env Env, over []override) (*session, error) {
+    fp ba28c288 94cba8df dc9beaf8
+  lines 204-208  s.cfg = cfg
+    fp 35133f6f b7d1d002 ab566169 d46727b5 c2b7df62
+    205 -> depth  render.DetectDepth
+    206 -> loadScheme  loadColorscheme
+
+component depth  Color depth
+  file internal/render/color.go
+  note Does not look at whether output is a terminal, so colors stay on when piped.
+  lines 35-51  // DetectDepth decides the color depth from the environment…
+    fp 04413c82 8bf94c92 1370571b 78f3d83a 8a156065 13d34f48 6b056bb6 c2b7df62
+    fp 2c769fc1 c29236a8 7f3995fa c2b7df62 a8d0b8a2 debf91c4 c2b7df62 e66abc72
+    fp c2b7df62
+
+component loadScheme  Load the colorscheme
+  file internal/mgnt/mgnt.go
+  note If the colorscheme cannot be loaded, it warns and uses the built-in magenta colorscheme.
+  lines 237-255  // loadColorscheme loads the named colorscheme with the pal…
+    fp f01049dd e3798e34 b25b22a3 b21029f5 9e14079c 0f78e70a c2b7df62 3da639cd
+    fp d249fe0e 6115935d 78272328 c750c656 c2b7df62 c2b7df62 3d6d9f4a cf02f9b6
+    fp 6848eeb6 c750c656 c2b7df62
+    242 -> background  background.Detect
+    247 -> parse  colorscheme.Parse
+
+component interactiveTheme  Ask the terminal
+  file internal/mgnt/interactive.go
+  note Only the interactive view can ask the terminal, since it owns the terminal at this point and nothing else is reading from it.
+  lines 285  func (s *session) interactive(files []string, fzf string) (…
+    fp bbc04be2
+  lines 297-300  if s.cfg.Theme == background.Auto && s.depth != render.None…
+    fp 4eaeb5a2 8ad9b35e 3512b25a c2b7df62
+    299 -> loadScheme  loadColorscheme(..., term)
+
+component background  Dark or light
+  file internal/background/background.go
+  note The terminal is asked for its background color with OSC 11. A reply that is bright enough counts as light.
+  lines 66-87  // Detect decides dark or light. In order: the MGNT_BACKGRO…
+    fp eee5b6e9 2dcbaab2 5e521254 be7ef0a2 6bdd74ef f93f1edf 68840530 28f77263
+    fp fdf1360d c2b7df62 c0004b76 84e12bb9 0623b09a 80d5e56a c2b7df62 c2b7df62
+    fp c2b7df62 af867cf4 a2f98c05 c2b7df62 60656b2a c2b7df62
+
+component parse  Parse for the theme
+  file internal/colorscheme/colorscheme.go
+  note A palette is picked by theme. A colorscheme with only one palette uses it for both themes.
+  lines 66-68  // Parse reads a colorscheme file for the given theme (dark…
+    fp 53837195 0065c0aa b4f59a61
+  lines 85-101  // A colorscheme with the palette of one theme only uses it…
+    fp f55c7750 d4b80bc8 af2e4d04 dca0888c 2257f197 756807de c2b7df62 c2b7df62
+    fp c2b7df62 d49c9be2 5b791564 e095ecbf 02bf184f 17139a10 c2b7df62 45c95b12
+    fp c2b7df62
+  lines 115-127  for scope, d := range f.Styles {
+    fp 816e5e4a cf719a26 02bf184f 98d4327d c2b7df62 67b46b86 02bf184f 98d4327d
+    fp c2b7df62 e48e5672 c2b7df62 8fefd7be c2b7df62
+
+component lockOn  A rule is locked on
+  file internal/pipe/pipe.go
+  note The Highlighter is made with the start codes of the scopes of the rule.
+  lines 152  func (p *Pipeline) lockOn(name string) {
+    fp 213afe0c
+  lines 174  p.h = engine.New(c, p.cfg.Colorscheme.Starts(p.cfg.Depth, c…
+    fp fe4842b5
+    174 -> starts  Colorscheme.Starts(depth, scopes)
+
+component starts  Start code for each scope
+  file internal/colorscheme/colorscheme.go
+  note Each scope gets the style of the longest dotted prefix that the colorscheme defines. A scope with no style gets an empty string.
+  lines 167-180  // Resolve finds the style for scope by longest-prefix matc…
+    fp 2d6d2ff1 f6f18dee 8b8467f3 87f3abb7 85278378 f9c5b501 c2b7df62 d5656296
+    fp 52bc7309 f346ed5d c2b7df62 a7630585 c2b7df62 c2b7df62
+  lines 192-203  // Starts precomputes the ANSI start sequence of every scop…
+    fp a0e490a2 1a2f85b6 82245c67 aabefe78 f16ab036 9c20103e 17306210 85597828
+    fp c2b7df62 c2b7df62 117e5db2 c2b7df62
+    199 -> sgr  st.Start(d)
+
+component sgr  Escape code for the depth
+  file internal/render/color.go
+  note True color is written as is, and is reduced to the 256 palette or to 16 colors for terminals that cannot show it.
+  lines 258-293  // sgr returns the SGR parameter for c as a foreground (bg …
+    fp 166b03c1 70ff4a2e d4278e27 732e49e7 7b1cbbb1 ec9d09bf c2b7df62 d935fbf6
+    fp f3296a3f 4d3e8a30 c2b7df62 f5f4d151 c2b7df62 0ab45c1e 9f35a48a 17dee5e7
+    fp 757abae1 4801b7e2 b79594a1 faf2230e d155f113 17dee5e7 c2b7df62 47549201
+    fp e29f6704 5cf358af 22f56ea1 f3722b89 9ee773ba f8f93ab9 61ac4648 c2b7df62
+    fp 513cb795 c2b7df62 2c92a8a5 c2b7df62
+  lines 304-333  // Start returns the escape sequence that begins the style …
+    fp 94712c44 9984c0a5 4896c5d7 b720dfae 2c92a8a5 c2b7df62 fb001ff2 2f34e289
+    fp e3062ae0 c2b7df62 97f056e9 4619718c c2b7df62 84b98f06 386947d0 c2b7df62
+    fp c61666ef 02772533 c2b7df62 dd9f2455 f7d0fbd8 c2b7df62 22d0e6c8 f7d0fbd8
+    fp c2b7df62 572c1007 2c92a8a5 c2b7df62 1fa534b7 c2b7df62

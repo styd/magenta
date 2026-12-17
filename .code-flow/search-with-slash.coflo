@@ -1,0 +1,125 @@
+coflo 1.0
+title Searching with the slash key
+query what happens when the user presses the slash key to search with fzf
+root ..
+entry key
+stamped 2026-12-14T10:56:10.909Z git fd6a354 dirty
+
+summary
+  Pressing `/` hands the terminal to fzf. mgnt stops reading keys, restores the terminal, and runs fzf in a goroutine. It feeds fzf the whole ring and then every new line, and takes the result back when fzf exits.
+
+  - The list starts at the end of a log that is still arriving (`NewestLast`), and at the first line for a log that was already there, as in the pager (`FromTop`).
+  - fzf is given `seq<TAB>line`, so a selection comes back as a sequence number that is looked up in the ring for its colors.
+  - In the pager, accepting a line jumps to it, and the query is run again by fzf in the background so n and N can step through the matches. In follow mode, the selected lines are printed.
+
+diagram
+  flowchart TD
+      key["Slash key"] --> run["Searcher.Run"]
+      run --> args["Build the fzf arguments"]
+      run --> feed["Feed the ring to fzf"]
+      run --> fzf(["fzf runs and exits"])
+      fzf --> done["The search is done"]
+      done -- paging --> afterPager["Jump to the line"]
+      done -- following --> afterSearch["Print the selection"]
+      afterPager --> matches["Find all the matches"]
+      matches --> matchLines["fzf --filter"]
+
+component key  Slash key
+  file internal/mgnt/interactive.go
+  note Gives the terminal away. A pager leaves the alternate screen first. The search runs in a goroutine and sends its result on a channel.
+  lines 285  func (s *session) interactive(files []string, fzf string) (…
+    fp bbc04be2
+  lines 369  for {
+    fp 87f3abb7
+  lines 426  case b, ok := <-v.keys:
+    fp d0fd5270
+  lines 438-460  case k == '/' && !v.searching:
+    fp 336bd3a2 ccd22b06 c9068fef 4f9cac8d c2b7df62 ba0dd597 d032a5b0 c2b7df62
+    fp 241c485d d7bd77b7 c44c7295 8291e1f4 6d6a1975 84f545d9 c2b7df62 daaf892b
+    fp 36aa3924 6521778d d5716f91 fabf7174 0803d969 9d855b8e 19c2386d
+    460 -> run  v.srch.Run(...)
+
+component run  Searcher.Run
+  file internal/search/search.go
+  note Starts fzf with a preview server, then feeds it and waits. fzf exiting with 0 or 1 gives the query and the selected lines.
+  lines 243-245  func (s *Searcher) Run(mgntOpts string, order Order) Result…
+    fp 1f697d75 00fdff8d 53274a93
+  lines 262  args, err := BuildArgs(plan, previewCmd, s.o.Config, mgntOp…
+    fp 2cecfd8f
+    262 -> args  BuildArgs
+  lines 269-270  args = append(args, "--print-query")
+    fp 36def1f3 3805b672
+  lines 292-298  stop := make(chan struct{})
+    fp 0e61c8a0 0985624c 10631cf6 725e022d b1275daf f2a7d483 46442499
+    296 -> feed  feed(in, s.o.Ring, stop, feedGate)
+  lines 315-321  switch res.Code {
+    fp dc4c1f28 e87bdb4e 3be8a267 c2b7df62 f2ad17ae eb389a4f c2b7df62
+
+component args  Build the fzf arguments
+  file internal/search/search.go
+  note The sequence number is hidden from display and matching. The user's own options come last, so they can override ours.
+  lines 113-115  // baseArgs are the flags every search needs. Fields are se…
+    fp 152e343c f06115ef 6e9e049e
+  lines 137-144  func BuildArgs(plan Plan, previewCmd string, cfg config.Con…
+    fp d233d77f 23bee1a1 9fa97d17 95372ac0 c2b7df62 c074da63 98e4676b c2b7df62
+  lines 175-182  for _, opts := range []string{cfg.FzfOpts, mgntOpts} {
+    fp 0de4c4ec 6598fb90 02bf184f c6f1ced7 c2b7df62 558a1029 c2b7df62 01650d55
+
+component feed  Feed the ring to fzf
+  file internal/search/search.go
+  note Writes the whole ring first, then each new line as the ring changes. It pauses while the preview is open, and closes fzf's input when the ring is closed and fully sent.
+  lines 382-417  func feed(w io.WriteCloser, ring *buffer.Ring, stop <-chan …
+    fp 40a73342 15ee63a8 d48b6450 87f3abb7 cbb9d6de 63143b6f c2b7df62 d30c38f4
+    fp eef31a27 ff2eb84b 414fd7d4 df99c550 95c9c61d a2239762 6f4f2525 63143b6f
+    fp c2b7df62 fcc08ef4 c2b7df62 e195cf4a 63143b6f c2b7df62 2d78ec04 eee0bbba
+    fp c2b7df62 808df687 a24be344 63143b6f c2b7df62 e78ee2ac 06e8025b a89dca5a
+    fp 63143b6f c2b7df62 c2b7df62 c2b7df62
+
+component done  The search is done
+  file internal/mgnt/interactive.go
+  note The pager comes back first, then the result is applied. Keys are read again after cbreak is set.
+  lines 285  func (s *session) interactive(files []string, fzf string) (…
+    fp bbc04be2
+  lines 369  for {
+    fp 87f3abb7
+  lines 476-494  case res := <-searchDone:
+    fp 2fe09bc9 f5ce2926 da4909cf 8291e1f4 1e1a6023 a4c30f0f 41a5cdfa aa21feca
+    fp 75c673c4 c2b7df62 ec09ab28 a106a2bd f82172e1 c2b7df62 8e4f2ef5 ce9b2d78
+    fp d2b24507 c2b7df62 418eaafb
+    481 -> afterPager  paging
+    484 -> afterSearch  following
+
+component afterPager  Jump to the line
+  file internal/mgnt/pager.go
+  note Accepting a line moves the top of the pager to it, unless it was evicted. The query is kept for n and N.
+  lines 602-623  func (v *view) afterPagerSearch(res search.Result) {
+    fp b6c250d3 bb192526 72d8fa46 4801b7e2 74c42357 06703ec1 3dbbccbc 010f42b2
+    fp 8c428e4f d6a43115 38ca306b 41a5cdfa 805a3b5a c2b7df62 c2b7df62 671cc8ce
+    fp 67756ca5 63b3f48d c2b7df62 f196a409 dfa4c040 c2b7df62
+    619 -> matches  v.findMatches(res.Query)
+
+component afterSearch  Print the selection
+  file internal/mgnt/interactive.go
+  note The selected lines are printed oldest first, with their colors, looked up in the ring by sequence number.
+  lines 549-568  func (v *view) afterSearch(res search.Result) {
+    fp cb46f426 02a90c07 c0f7eafa c2b7df62 4801b7e2 74c42357 b1368b4f fd21189c
+    fp 56d0c35a 8ce56585 010f42b2 fd77f755 c507bbc8 2aa26ec0 41a5cdfa e65f207f
+    fp c2b7df62 c2b7df62 c2b7df62 c2b7df62
+
+component matches  Find all the matches
+  file internal/mgnt/pager.go
+  note Asks fzf in a goroutine which lines match the query. A late answer for an older query is ignored.
+  lines 626-635  func (v *view) findMatches(query string) {
+    fp 85d3b3e3 63065cdb 63143b6f c2b7df62 3e7091df 10631cf6 2f54dcaf 62115138
+    fp f2a7d483 c2b7df62
+    632 -> matchLines  v.srch.Matches
+
+component matchLines  fzf --filter
+  file internal/search/search.go
+  note Runs a second fzf with --filter over the ring as it is now, with the same options, so n and N agree with the search.
+  lines 447-459  func (s *Searcher) Matches(query, mgntOpts string) ([]uint6…
+    fp 17c0177f 71cbf0c6 755cd7bd c2b7df62 23bee1a1 8b5e543d 6598fb90 02bf184f
+    fp c6f1ced7 c2b7df62 558a1029 c2b7df62 852fbf26
+  lines 491-505  err = cmd.Wait()
+    fp 4ddb7865 3a9b098a 4520696b c6f1ced7 c2b7df62 f5cc17e2 dcd006be 0e8ff4c7
+    fp e0ab6702 8717ac10 c2b7df62 c2b7df62 db81443b 933b6b1e c2b7df62
